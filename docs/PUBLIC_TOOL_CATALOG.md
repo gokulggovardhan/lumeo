@@ -8,7 +8,7 @@ without exposing administrative tables directly.
 - Public pages call `lib/public-catalog/data.ts`.
 - The data layer calls Supabase RPC functions only.
 - Results are normalized into public-only types.
-- If Supabase is unavailable, local registry fallback keeps the site usable.
+- If Supabase is unavailable, the catalog fails closed: tools stay listed as temporarily unavailable and unusable until the catalog read succeeds again. Error results are never cached.
 - Public data is cached for 24 hours; admin saves invalidate by tag instantly.
 
 ## RPC Security Model
@@ -61,9 +61,18 @@ The top navigation label is `PDF Tools`.
 The directory groups available tools by category, shows available tools only,
 and does not expose admin controls or write paths.
 
-## Supabase Fallback
+## Catalog-Unavailable State (fail-closed)
 
-Fallback uses the existing local PDF tool registry. It preserves this order:
+When the catalog RPC fails, returns an unexpected shape, or returns zero
+mappable rows, the fetch throws inside `unstable_cache` so nothing is stored
+in the data cache; the request-scoped getter then serves the local registry
+listing with every tool marked maintenance/unavailable (discoverable, never
+usable -- including Merge and Split, whose locked/protected status governs
+code changes, not admin availability control). The next request retries the
+RPC, so recovery is immediate and the error path costs zero KV puts. The
+homepage slot read follows the same rule, except a short slot list is the
+truthful result of an admin disabling a slot tool and is returned as-is.
+The unavailable listing preserves this homepage order:
 
 1. Merge PDF
 2. Split PDF
@@ -71,7 +80,7 @@ Fallback uses the existing local PDF tool registry. It preserves this order:
 4. JPG to PDF
 5. PDF to JPG
 
-The fallback does not expose raw database errors to public visitors.
+The unavailable state does not expose raw database errors to public visitors.
 
 ## Cache Duration
 

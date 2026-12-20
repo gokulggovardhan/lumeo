@@ -3,6 +3,7 @@ import "server-only";
 import type { Metadata } from "next";
 import { createClient } from "@supabase/supabase-js";
 import { unstable_cache } from "next/cache";
+import { cache } from "react";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import { withPublicSocialImages } from "@/lib/public-site/metadata";
 
@@ -37,22 +38,45 @@ function parseSeoOverride(value: unknown): SeoOverride | null {
 // public pages. 24-hour revalidate (2026-12-20 KV limits incident: per-route
 // keys at 300s rewrote KV up to 288x/day/route); admin SEO save/delete calls
 // updateTag("public-seo-setting") so changes are still instant.
-const readPublicSeoOverride = unstable_cache(
+//
+// Fail-closed cache contract (Admin Batch A2, P0): only a successful lookup
+// may enter the cache -- including a successful "no override configured"
+// null. A failed lookup throws inside unstable_cache (storing nothing) and
+// is handled outside it for that request only; previously an error returned
+// the same null as "no override", so a momentary failure silently dropped
+// admin SEO overrides (including robots noindex) for up to 24 hours.
+const readCachedPublicSeoOverride = unstable_cache(
   async (route: string): Promise<SeoOverride | null> => {
-    try {
-      const { url, publishableKey } = getSupabaseEnv();
-      const client = createClient(url, publishableKey, {
-        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-      });
-      const { data, error } = await client.rpc("get_public_seo_setting", { p_route: route });
-      if (error) return null;
-      return parseSeoOverride(data);
-    } catch {
-      return null;
-    }
+    const { url, publishableKey } = getSupabaseEnv();
+    const client = createClient(url, publishableKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    });
+    const { data, error } = await client.rpc("get_public_seo_setting", { p_route: route });
+    if (error) throw new Error(`public seo override unavailable: ${error.message}`);
+    if (data === null || data === undefined) return null;
+    const override = parseSeoOverride(data);
+    if (!override) throw new Error("public seo override unavailable: malformed override row");
+    return override;
   },
   ["lumeo-public-seo-override"],
   { revalidate: 86400, tags: ["public-seo-setting"] },
+);
+
+// Request-scoped wrapper: an outage costs at most one SEO RPC per render and
+// zero KV puts, and the next request retries instead of serving a cached
+// error. Default metadata is served for the failed request only.
+const readPublicSeoOverride = cache(
+  async (route: string): Promise<SeoOverride | null> => {
+    try {
+      return await readCachedPublicSeoOverride(route);
+    } catch (err) {
+      console.warn(
+        "Lumeo public SEO override unavailable; serving default metadata.",
+        err instanceof Error ? err.message : String(err),
+      );
+      return null;
+    }
+  },
 );
 
 // Any failed/unconfigured public lookup falls back to the existing safe
