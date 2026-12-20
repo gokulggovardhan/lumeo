@@ -34,7 +34,9 @@ function parseSeoOverride(value: unknown): SeoOverride | null {
 // Public SEO overrides do not require a session. Avoid creating a cookie-aware
 // SSR client for every page's metadata: the unnecessary cookies() dependency
 // forces dynamic rendering, and the network RPC delays text-first LCP on
-// public pages. Revalidate on the same cadence as the public tool catalog.
+// public pages. 24-hour revalidate (2026-12-20 KV limits incident: per-route
+// keys at 300s rewrote KV up to 288x/day/route); admin SEO save/delete calls
+// updateTag("public-seo-setting") so changes are still instant.
 const readPublicSeoOverride = unstable_cache(
   async (route: string): Promise<SeoOverride | null> => {
     try {
@@ -50,7 +52,7 @@ const readPublicSeoOverride = unstable_cache(
     }
   },
   ["lumeo-public-seo-override"],
-  { revalidate: 300, tags: ["public-seo-setting"] },
+  { revalidate: 86400, tags: ["public-seo-setting"] },
 );
 
 // Any failed/unconfigured public lookup falls back to the existing safe
