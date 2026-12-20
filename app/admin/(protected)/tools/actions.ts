@@ -60,14 +60,16 @@ export async function updateTool(formData: FormData) {
   });
   revalidatePath("/admin/tools");
   // getToolBlockedState/resolveLumeoTools read this row through
-  // getPublicPdfCatalog, an unstable_cache with a 5-minute revalidate --
+  // getPublicPdfCatalog/getPublicHomepageTools, unstable_cache entries with
+  // a 24-hour revalidate (KV free-tier puts budget, 2026-12-20) --
   // revalidatePath alone doesn't reach that cache entry (it only re-renders
   // the two admin routes above), so without this tag every live tool page,
   // the nav, and the homepage tiles kept serving the pre-update
-  // status/enabled/maintenance state for up to 5 minutes after a save.
+  // status/enabled/maintenance state for up to 24 hours after a save.
   // updateTag (not revalidateTag) gives read-your-own-writes semantics from
   // within this Server Action -- the admin sees the effect on the very next
   // page load, not just eventually.
   updateTag("public-pdf-catalog");
+  updateTag("public-homepage-tools");
   return successState("Tool updated.");
 }
