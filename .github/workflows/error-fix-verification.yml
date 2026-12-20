@@ -2,7 +2,10 @@ name: Verify Error Fixes
 
 on:
   schedule:
-    - cron: "17,47 * * * *"
+    # Every 6 hours (2026-12-20 limits protocol; was twice hourly). Fixes
+    # mature after a 24-hour recurrence-free window, so 6-hour checks lose
+    # no correctness and cut scheduled runs from 48/day to 4/day.
+    - cron: "17 */6 * * *"
   workflow_dispatch:
 
 permissions:
