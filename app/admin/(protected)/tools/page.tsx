@@ -10,7 +10,7 @@ import { AdminSubmitButton } from "@/components/admin/AdminSubmitButton";
 import { requireAdmin } from "@/lib/admin/auth";
 import { getPdfTools, getToolCategories } from "@/lib/admin/data";
 import { getVerifiedTraffic } from "@/lib/admin/verified-analytics";
-import { asAdminFormAction } from "@/lib/admin/form-action";
+import { AdminActionForm } from "@/components/admin/AdminActionForm";
 import { canManageTools } from "@/lib/admin/permissions";
 import {
   filterAdminTools,
@@ -174,7 +174,7 @@ export default async function ToolsPage({
 
             return [
               <div key="tool" className="min-w-52">
-                <form id={formId} action={asAdminFormAction(updateTool)} />
+                <AdminActionForm id={formId} action={updateTool} />
                 <input type="hidden" form={formId} name="id" value={tool.id} />
                 <ToolIdentity name={tool.name} slug={tool.slug} description={tool.short_description} />
               </div>,

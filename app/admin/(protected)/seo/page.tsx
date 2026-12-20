@@ -8,7 +8,7 @@ import { AdminStatusBadge } from "@/components/admin/AdminStatusBadge";
 import { AdminSubmitButton } from "@/components/admin/AdminSubmitButton";
 import { requireAdmin } from "@/lib/admin/auth";
 import { getSeoSettings } from "@/lib/admin/data";
-import { asAdminFormAction } from "@/lib/admin/form-action";
+import { AdminActionForm } from "@/components/admin/AdminActionForm";
 import { canManageSeo } from "@/lib/admin/permissions";
 import { formatAdminDate } from "@/lib/admin/timezone";
 import { PUBLIC_ROUTE_PATHS } from "@/lib/public-site/routes";
@@ -77,7 +77,7 @@ export default async function SeoPage({
 
       {canEdit && (
         <AdminSectionCard title={existing ? `Edit "${prefillRoute}"` : "Route SEO record"} description="Title maximum 70 characters. Description maximum 170 characters.">
-          <form action={asAdminFormAction(saveSeoSetting)} className="grid gap-4 md:grid-cols-2">
+          <AdminActionForm action={saveSeoSetting} className="grid gap-4 md:grid-cols-2">
             <label className="block text-sm font-semibold text-[#F0EAD6]">
               Route
               <select name="route" defaultValue={prefillRoute} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3 text-base sm:text-sm">
@@ -96,7 +96,7 @@ export default async function SeoPage({
             <label className="flex min-h-11 items-center gap-3 text-sm font-semibold text-[#F0EAD6]"><input type="checkbox" name="robots_index" defaultChecked={existing?.robots_index ?? true} className="h-4 w-4" />Index</label>
             <label className="flex min-h-11 items-center gap-3 text-sm font-semibold text-[#F0EAD6]"><input type="checkbox" name="robots_follow" defaultChecked={existing?.robots_follow ?? true} className="h-4 w-4" />Follow</label>
             <div className="md:col-span-2"><AdminSubmitButton pendingLabel="Saving SEO...">Save SEO record</AdminSubmitButton></div>
-          </form>
+          </AdminActionForm>
         </AdminSectionCard>
       )}
       <AdminSectionCard title="Route records" description={canEdit ? "Owner and admin roles can update or delete SEO records." : "Analyst access is read-only."}>
@@ -116,7 +116,7 @@ export default async function SeoPage({
                 >
                   Edit
                 </Link>
-                <form action={asAdminFormAction(deleteSeoSetting)}>
+                <AdminActionForm action={deleteSeoSetting}>
                   <input type="hidden" name="route" value={record.route} />
                   <AdminSubmitButton
                     variant="secondary"
@@ -125,7 +125,7 @@ export default async function SeoPage({
                   >
                     Delete
                   </AdminSubmitButton>
-                </form>
+                </AdminActionForm>
               </div>
             ) : "Read-only",
           ])}

@@ -8,7 +8,7 @@ import { AdminStatusBadge } from "@/components/admin/AdminStatusBadge";
 import { MaintenanceModeSubmitButton } from "@/components/admin/MaintenanceModeSubmitButton";
 import { requireAdmin } from "@/lib/admin/auth";
 import { getSiteSettings } from "@/lib/admin/data";
-import { asAdminFormAction } from "@/lib/admin/form-action";
+import { AdminActionForm } from "@/components/admin/AdminActionForm";
 import { canManageSettings } from "@/lib/admin/permissions";
 import { formatAdminDate } from "@/lib/admin/timezone";
 import { updateSiteSetting } from "@/app/admin/(protected)/settings/actions";
@@ -104,10 +104,10 @@ export default async function SettingsPage() {
               const isMaintenanceMode = key === "maintenance_mode";
 
               return (
-                <form
+                <AdminActionForm
                   key={key}
                   aria-label={`${label} setting`}
-                  action={asAdminFormAction(updateSiteSetting)}
+                  action={updateSiteSetting}
                   className={`rounded-2xl border p-4 ${
                     isMaintenanceMode && enabled
                       ? "border-[var(--border-danger)] bg-[var(--surface-danger)]/10"
@@ -177,7 +177,7 @@ export default async function SettingsPage() {
                       Save
                     </AdminSubmitButton>
                   )}
-                </form>
+                </AdminActionForm>
               );
             })}
           </div>

@@ -9,7 +9,7 @@ import { AdminSubmitButton } from "@/components/admin/AdminSubmitButton";
 import { requireAdmin } from "@/lib/admin/auth";
 import { sanitizeErrorDiagnostic } from "@/lib/admin/error-display";
 import { getErrorLogPage, getErrorLogSummary } from "@/lib/admin/errors";
-import { asAdminFormAction } from "@/lib/admin/form-action";
+import { AdminActionForm } from "@/components/admin/AdminActionForm";
 import {
   acknowledgeErrorLog,
   ignoreErrorLog,
@@ -281,34 +281,34 @@ export default async function ErrorsPage({
               cells.push(
                 <div key="actions" className="flex flex-wrap gap-2">
                   {log.status === "open" && (
-                    <form action={asAdminFormAction(acknowledgeErrorLog)}>
+                    <AdminActionForm action={acknowledgeErrorLog}>
                       <input type="hidden" name="id" value={log.id} />
                       <AdminSubmitButton variant="secondary" pendingLabel="...">Acknowledge</AdminSubmitButton>
-                    </form>
+                    </AdminActionForm>
                   )}
                   {(log.status === "open" || log.status === "acknowledged") && (
-                    <form action={asAdminFormAction(markErrorFixDeployed)}>
+                    <AdminActionForm action={markErrorFixDeployed}>
                       <input type="hidden" name="id" value={log.id} />
                       <AdminSubmitButton variant="primary" pendingLabel="...">Fix deployed</AdminSubmitButton>
-                    </form>
+                    </AdminActionForm>
                   )}
                   {log.status === "fixed_pending_verification" && (
-                    <form action={asAdminFormAction(resolveErrorLog)}>
+                    <AdminActionForm action={resolveErrorLog}>
                       <input type="hidden" name="id" value={log.id} />
                       <AdminSubmitButton variant="primary" pendingLabel="...">Resolve after 24h</AdminSubmitButton>
-                    </form>
+                    </AdminActionForm>
                   )}
                   {log.status !== "ignored" && log.status !== "resolved" && (
-                    <form action={asAdminFormAction(ignoreErrorLog)}>
+                    <AdminActionForm action={ignoreErrorLog}>
                       <input type="hidden" name="id" value={log.id} />
                       <AdminSubmitButton variant="secondary" pendingLabel="...">Ignore</AdminSubmitButton>
-                    </form>
+                    </AdminActionForm>
                   )}
                   {log.status !== "open" && (
-                    <form action={asAdminFormAction(reopenErrorLog)}>
+                    <AdminActionForm action={reopenErrorLog}>
                       <input type="hidden" name="id" value={log.id} />
                       <AdminSubmitButton variant="secondary" pendingLabel="...">Reopen</AdminSubmitButton>
-                    </form>
+                    </AdminActionForm>
                   )}
                 </div>,
               );
