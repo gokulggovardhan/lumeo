@@ -1,6 +1,7 @@
 "use client";
 
 import { useFormStatus } from "react-dom";
+import { useAdminFeedback } from "@/components/admin/AdminFeedback";
 
 export function AdminSubmitButton({
   children,
@@ -19,7 +20,12 @@ export function AdminSubmitButton({
   /** Associates this button with a <form> elsewhere in the DOM by id, per the HTML5 form attribute -- for tables where every cell in a row needs to submit one shared row-level form. */
   form?: string;
 }) {
-  const { pending } = useFormStatus();
+  const { pending: formPending } = useFormStatus();
+  // Buttons associated with a detached form by form={id} (Tools rows) have
+  // no ancestor <form>, so useFormStatus alone never reports their pending
+  // state; AdminActionForm registers it by id instead.
+  const { pendingFormIds } = useAdminFeedback();
+  const pending = formPending || (form ? pendingFormIds.has(form) : false);
   const classes =
     variant === "primary"
       ? "border-[rgba(var(--lumeo-seal-rgb),0.6)] bg-[var(--lumeo-seal-600)] text-[var(--lumeo-paper-50)] shadow-[var(--shadow-success)] hover:bg-[var(--lumeo-seal-500)]"
