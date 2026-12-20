@@ -81,11 +81,15 @@ test("every functional public tool route renders behind the server state gate", 
   }
 });
 
-test("catalog fallback keeps every functional gated route available", () => {
+test("catalog unavailable listing still names every functional gated route", () => {
   const fallback = readFileSync("lib/public-catalog/fallback.ts", "utf8");
   const registry = readFileSync("components/pdf/PdfToolRegistry.tsx", "utf8");
 
   assert.match(fallback, /const localTools = pdfTools\.map/);
+  // A2 fail-closed: the registry listing only reaches public surfaces
+  // through markCatalogUnavailable(), never as enabled/active tools.
+  assert.match(fallback, /markCatalogUnavailable\(getRegistryPublicTools\(\)\)/);
+  assert.doesNotMatch(fallback, /getFallbackPublicCatalog|getFallbackHomepageTools/);
   assert.match(fallback, /tool\.slug === "organize" \? "reorder" : tool\.slug/);
   for (const slug of ["crop", "page-numbers", "header-footer", "heic-to-jpeg"]) {
     assert.match(fallback, new RegExp(`slug: "${slug}"`));
