@@ -1,4 +1,5 @@
 import { pdfTools } from "@/components/pdf/PdfToolRegistry";
+import { markCatalogUnavailable } from "@/lib/public-catalog/unavailable";
 import type {
   PublicCatalogResult,
   PublicHomepageTool,
@@ -93,7 +94,11 @@ const supplementalFallbackTools = [
   },
 ] as const;
 
-export function getFallbackPublicTools(): PublicPdfTool[] {
+// Static registry listing used ONLY to name the tools in the fail-closed
+// unavailable state (see unavailable.ts). Its enabled/active values must
+// never reach a public surface directly: getUnavailablePublicCatalog()
+// passes every entry through markCatalogUnavailable() first.
+function getRegistryPublicTools(): PublicPdfTool[] {
   const localTools = pdfTools.map((tool) => ({
     slug: tool.slug === "organize" ? "reorder" : tool.slug,
     title: tool.title,
@@ -153,17 +158,17 @@ export function groupPublicTools(tools: PublicPdfTool[]): PublicToolCategory[] {
   return Array.from(groups.values()).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export function getFallbackPublicCatalog(): PublicCatalogResult {
-  const tools = getFallbackPublicTools();
+export function getUnavailablePublicCatalog(): PublicCatalogResult {
+  const tools = markCatalogUnavailable(getRegistryPublicTools());
   return {
     tools,
     categories: groupPublicTools(tools),
-    source: "fallback",
+    source: "unavailable",
   };
 }
 
-export function getFallbackHomepageTools(): PublicHomepageTool[] {
-  const tools = getFallbackPublicTools();
+export function getUnavailableHomepageTools(): PublicHomepageTool[] {
+  const tools = markCatalogUnavailable(getRegistryPublicTools());
   return fallbackOrder.map((slug, index) => {
     const tool = tools.find((candidate) => candidate.toolSlug === slug);
     if (!tool) throw new Error(`Missing fallback homepage tool: ${slug}`);
