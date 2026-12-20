@@ -49,12 +49,12 @@ test("Phase 16 passes only complete exact-main, live and 100% Cloudflare evidenc
   assert.deepEqual(evaluateFinalInScopeRelease(fixture()), { pass: true, blocked: [] });
 });
 
-test("Phase 16 map records phase 13 successor #742 and fails closed on unrecorded phase 14", () => {
+test("Phase 16 map records phase 13 successor #742 and phase 14 successor #744, fails closed when unrecorded", () => {
   assert.equal(PHASE_PR_MAP[13], 742);
-  assert.equal(PHASE_PR_MAP[14], null);
-  // Default map (phase 14 not yet recorded) must block, never guess.
+  assert.equal(PHASE_PR_MAP[14], 744);
+  // An unrecorded phase 14 in a supplied map must block, never guess.
   const f = fixture();
-  delete f.phasePrMap;
+  f.phasePrMap = { ...TEST_MAP, 14: null };
   const result = evaluateFinalInScopeRelease(f);
   assert.equal(result.pass, false);
   assert.match(result.blocked.join(" "), /Phase 14 PR number is not recorded yet/);
