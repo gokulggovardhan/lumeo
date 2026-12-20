@@ -199,15 +199,19 @@ const getCachedPublicHomepageTools = unstable_cache(fetchPublicHomepageTools, ["
   tags: ["public-homepage-tools"],
 });
 
-// CI fixture gate: the browser conversion corpus runs a dev server with no
-// Supabase catalog, where fail-closed correctly blocks every tool page and
-// the corpus cannot exercise the tools it exists to validate. The fixture
-// catalog is served only with an explicit opt-in flag AND a non-production
-// NODE_ENV, so production fail-closed behaviour cannot be bypassed by the
-// flag alone. Production never sets this flag.
+// CI fixture gate: several CI jobs (conversion corpus, HEIC gate, Edit
+// runtime comparison) run a local server with no Supabase catalog, where
+// fail-closed correctly blocks every tool page and the jobs cannot exercise
+// the tools they exist to validate. The fixture catalog is served only with
+// an explicit opt-in flag AND (non-production NODE_ENV OR a CI runner), so
+// production fail-closed behaviour cannot be bypassed by the flag alone:
+// the production Worker is NODE_ENV=production and never has CI set, and
+// production never sets this flag.
 const catalogFixtureEnabled =
   process.env.LUMEO_CATALOG_FIXTURE === "1" &&
-  process.env.NODE_ENV !== "production";
+  (process.env.NODE_ENV !== "production" ||
+    process.env.CI === "true" ||
+    process.env.CI === "1");
 
 // React cache() dedupes within one request render (nav, launcher, explorer
 // and the route gate all read the catalog), so an outage costs at most one

@@ -70,15 +70,16 @@ test("catalog data layer throws inside the cache and fails closed outside it", (
   assert.match(data, /export const getPublicHomepageTools = cache\(/);
 });
 
-// Regression (2026-12-20 CI): the conversion corpus dev server has no
-// Supabase catalog, so fail-closed blocked every tool page and 13 corpus
-// tests timed out. The fixture catalog that unblocks CI must be impossible
-// to enable in production: explicit flag AND non-production NODE_ENV.
+// Regression (2026-12-20 CI): catalog-less CI servers (conversion corpus,
+// HEIC gate, Edit runtime comparison) had every tool page fail-closed
+// blocked. The fixture catalog that unblocks CI must be impossible to
+// enable in production: explicit flag AND (non-production NODE_ENV OR CI
+// runner); the production Worker is neither.
 test("CI fixture catalog cannot bypass production fail-closed", () => {
   const data = readFileSync("lib/public-catalog/data.ts", "utf8");
   assert.match(
     data,
-    /process\.env\.LUMEO_CATALOG_FIXTURE === "1" &&\s*process\.env\.NODE_ENV !== "production"/,
+    /process\.env\.LUMEO_CATALOG_FIXTURE === "1" &&\s*\(process\.env\.NODE_ENV !== "production" \|\|\s*process\.env\.CI === "true" \|\|\s*process\.env\.CI === "1"\)/,
   );
   const fallback = readFileSync("lib/public-catalog/fallback.ts", "utf8");
   assert.match(fallback, /source: "fixture"/);
