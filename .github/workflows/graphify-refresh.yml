@@ -25,13 +25,12 @@
 name: Refresh graphify graph
 
 on:
-  push:
-    branches: [main]
-    # Without this the merged refresh commit re-triggers the workflow. The
-    # bot only ever writes under graphify-out/, so ignoring that path is a
-    # complete loop guard -- no [skip ci] convention, no actor check.
-    paths-ignore:
-      - 'graphify-out/**'
+  # Weekly, not every push (2026-12-20 limits protocol): a refresh PR per
+  # merge created bot-PR churn and a full CI/deploy cycle each time. The
+  # graph is documentation; a week of staleness is the accepted tradeoff,
+  # and workflow_dispatch remains for an on-demand refresh.
+  schedule:
+    - cron: "17 3 * * 1"
 
   workflow_dispatch:
 
