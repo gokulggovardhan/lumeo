@@ -279,7 +279,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npx wrangler dev --config dist/server/wrangler.json --port 8787 > /tmp/lumeo-vinext.log 2>&1 &
+          npx wrangler dev --config dist/server/wrangler.json --port 8787 --var "LUMEO_CATALOG_FIXTURE:1" --var "CI:true" > /tmp/lumeo-vinext.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
 
