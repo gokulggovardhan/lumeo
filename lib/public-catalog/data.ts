@@ -2,10 +2,11 @@ import "server-only";
 
 import { createClient } from "@supabase/supabase-js";
 import { unstable_cache } from "next/cache";
+import { cache } from "react";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import {
-  getFallbackHomepageTools,
-  getFallbackPublicCatalog,
+  getUnavailableHomepageTools,
+  getUnavailablePublicCatalog,
   groupPublicTools,
 } from "@/lib/public-catalog/fallback";
 import type {
@@ -110,7 +111,7 @@ function mapHomepageRow(row: HomepageToolRow): PublicHomepageTool | null {
 // invoked from inside a function wrapped by unstable_cache(), throwing
 // "Route ... used cookies() inside a function cached with unstable_cache()".
 // That exception was landing in the catch block below on every request,
-// silently activating the hardcoded fallback catalog. Neither RPC needs a
+// silently failing every catalog read. Neither RPC needs a
 // user session (both are public, anon-key-readable), so a plain client
 // sidesteps the restriction entirely instead of working around it.
 function createPublicCatalogClient() {
@@ -118,57 +119,65 @@ function createPublicCatalogClient() {
   return createClient(url, publishableKey);
 }
 
+// Fail-closed cache contract (Admin Batch A2, P0): the two fetchers below
+// run INSIDE unstable_cache, so they must only ever return a successful,
+// admin-controlled result. Every failure throws -- a thrown error stores
+// nothing in the data cache, while a returned fallback/null would be cached
+// for the full 24 hours. The exported getters catch outside the cache and
+// serve the honest unavailable state for that request only, so the next
+// request retries the catalog and recovery is immediate once it is healthy.
 async function fetchPublicPdfCatalog(): Promise<PublicCatalogResult> {
-  try {
-    const supabase = createPublicCatalogClient();
-    const { data, error } = await supabase.rpc("get_public_pdf_catalog");
-    if (error || !Array.isArray(data)) {
-      console.warn("Lumeo public catalog fallback active.", error?.message ?? "unexpected response shape");
-      return getFallbackPublicCatalog();
-    }
-
-    const tools = (data as PublicCatalogRow[])
-      .map(mapCatalogRow)
-      .filter((tool): tool is PublicPdfTool => Boolean(tool));
-
-    if (tools.length === 0) {
-      console.warn("Lumeo public catalog fallback active.", "rpc returned 0 mappable rows");
-      return getFallbackPublicCatalog();
-    }
-
-    return {
-      tools,
-      categories: groupPublicTools(tools),
-      source: "supabase",
-    };
-  } catch (err) {
-    console.warn("Lumeo public catalog fallback active.", err instanceof Error ? err.message : String(err));
-    return getFallbackPublicCatalog();
+  const supabase = createPublicCatalogClient();
+  const { data, error } = await supabase.rpc("get_public_pdf_catalog");
+  if (error || !Array.isArray(data)) {
+    throw new Error(
+      `public catalog unavailable: ${error?.message ?? "unexpected response shape"}`,
+    );
   }
+
+  const tools = (data as PublicCatalogRow[])
+    .map(mapCatalogRow)
+    .filter((tool): tool is PublicPdfTool => Boolean(tool));
+
+  // The RPC returns every seeded tool across all statuses/enabled states, so
+  // zero mappable rows means breakage, not an admin emptying the catalog.
+  // (A partially mappable result is safe as-is: dropped slugs resolve to
+  // hidden/unusable in resolveEffectivePublicToolState.)
+  if (tools.length === 0) {
+    throw new Error("public catalog unavailable: rpc returned 0 mappable rows");
+  }
+  if (tools.length < data.length) {
+    console.warn(
+      "Lumeo public catalog dropped unmappable rows.",
+      `${data.length - tools.length} of ${data.length}`,
+    );
+  }
+
+  return {
+    tools,
+    categories: groupPublicTools(tools),
+    source: "supabase",
+  };
 }
 
 async function fetchPublicHomepageTools(): Promise<PublicHomepageTool[]> {
-  try {
-    const supabase = createPublicCatalogClient();
-    const { data, error } = await supabase.rpc("get_public_homepage_tools");
-    if (error || !Array.isArray(data)) {
-      console.warn("Lumeo homepage tool fallback active.", error?.message ?? "unexpected response shape");
-      return getFallbackHomepageTools();
-    }
-
-    const tools = (data as HomepageToolRow[])
-      .map(mapHomepageRow)
-      .filter((tool): tool is PublicHomepageTool => Boolean(tool))
-      .sort((a, b) => a.slotNumber - b.slotNumber)
-      .slice(0, 5);
-
-    if (tools.length < 5) return getFallbackHomepageTools();
-
-    return tools;
-  } catch {
-    console.warn("Lumeo homepage tool fallback active.");
-    return getFallbackHomepageTools();
+  const supabase = createPublicCatalogClient();
+  const { data, error } = await supabase.rpc("get_public_homepage_tools");
+  if (error || !Array.isArray(data)) {
+    throw new Error(
+      `public homepage tools unavailable: ${error?.message ?? "unexpected response shape"}`,
+    );
   }
+
+  // The RPC only returns enabled active/beta/coming-soon slot tools, so a
+  // short list is the truthful result of an admin disabling a slot tool --
+  // return it as-is instead of resurrecting the missing slot from a static
+  // fallback. Zero rows likewise means no slot is currently eligible.
+  return (data as HomepageToolRow[])
+    .map(mapHomepageRow)
+    .filter((tool): tool is PublicHomepageTool => Boolean(tool))
+    .sort((a, b) => a.slotNumber - b.slotNumber)
+    .slice(0, 5);
 }
 
 // 24-hour revalidate (2026-12-20 KV limits incident): the previous 300s
@@ -176,12 +185,45 @@ async function fetchPublicHomepageTools(): Promise<PublicHomepageTool[]> {
 // the Cloudflare free-tier 1,000 KV puts/day. Freshness no longer depends
 // on the timer: admin tool saves call updateTag("public-pdf-catalog") and
 // updateTag("public-homepage-tools") for instant read-your-own-writes.
-export const getPublicPdfCatalog = unstable_cache(fetchPublicPdfCatalog, ["lumeo-public-pdf-catalog"], {
+// Only successful results enter this cache (see the fail-closed contract
+// above), so the error path costs zero KV puts.
+const getCachedPublicPdfCatalog = unstable_cache(fetchPublicPdfCatalog, ["lumeo-public-pdf-catalog"], {
   revalidate: 86400,
   tags: ["public-pdf-catalog"],
 });
 
-export const getPublicHomepageTools = unstable_cache(fetchPublicHomepageTools, ["lumeo-public-homepage-tools"], {
+const getCachedPublicHomepageTools = unstable_cache(fetchPublicHomepageTools, ["lumeo-public-homepage-tools"], {
   revalidate: 86400,
   tags: ["public-homepage-tools"],
 });
+
+// React cache() dedupes within one request render (nav, launcher, explorer
+// and the route gate all read the catalog), so an outage costs at most one
+// catalog RPC per page render -- never a KV write, and never a cached error.
+export const getPublicPdfCatalog = cache(
+  async (): Promise<PublicCatalogResult> => {
+    try {
+      return await getCachedPublicPdfCatalog();
+    } catch (err) {
+      console.warn(
+        "Lumeo public catalog unavailable; serving fail-closed state.",
+        err instanceof Error ? err.message : String(err),
+      );
+      return getUnavailablePublicCatalog();
+    }
+  },
+);
+
+export const getPublicHomepageTools = cache(
+  async (): Promise<PublicHomepageTool[]> => {
+    try {
+      return await getCachedPublicHomepageTools();
+    } catch (err) {
+      console.warn(
+        "Lumeo homepage tools unavailable; serving fail-closed state.",
+        err instanceof Error ? err.message : String(err),
+      );
+      return getUnavailableHomepageTools();
+    }
+  },
+);
