@@ -70,6 +70,10 @@ test("A1: no admin form discards its action result through a void cast", () => {
   const helper = read("lib/admin/form-action.ts");
   assert.doesNotMatch(helper, /asAdminFormAction/);
   assert.doesNotMatch(helper, /Promise<void>/);
+  // Errors lifecycle actions return ActionState | undefined (CI TS2322
+  // 2026-12-20); the shared type must admit it so undefined normalises
+  // to a visible error instead of breaking the build.
+  assert.match(helper, /Promise<AdminActionState \| undefined>/);
   for (const page of Object.keys(FORM_ACTIONS_BY_PAGE)) {
     assert.doesNotMatch(read(page), /asAdminFormAction/, page);
   }
