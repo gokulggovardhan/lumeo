@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { AdminFeedbackProvider } from "@/components/admin/AdminFeedback";
 import { ControlCenterShell } from "@/components/admin/ControlCenterShell";
 import { requireAdmin } from "@/lib/admin/auth";
 import { getUnreadInboxCount } from "@/lib/admin/data";
@@ -31,7 +32,7 @@ export default async function ProtectedAdminLayout({
       environment={environment}
       revision={revision}
     >
-      {children}
+      <AdminFeedbackProvider>{children}</AdminFeedbackProvider>
     </ControlCenterShell>
   );
 }
