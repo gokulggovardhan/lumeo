@@ -234,8 +234,24 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # Bounded retry for the post-deploy propagation race (run
+          # 50558393244: warm route 503 immediately after the exact-SHA
+          # poll matched). Max 6 attempts/route, 10s apart; a route that
+          # never warms still fails the step.
           for route in / /pdf /pdf-tools /pdf/edit; do
-            curl --fail --silent --show-error --max-time 30 "https://lumeo.in$route" >/dev/null
+            warmed=false
+            for attempt in 1 2 3 4 5 6; do
+              if curl --fail --silent --show-error --max-time 30 "https://lumeo.in$route" >/dev/null; then
+                warmed=true
+                break
+              fi
+              echo "Warm $route attempt $attempt/6 failed; waiting 10s"
+              sleep 10
+            done
+            if [ "$warmed" != "true" ]; then
+              echo "FAIL could not warm $route" >&2
+              exit 1
+            fi
           done
 
       - name: Run mobile Lighthouse budgets
