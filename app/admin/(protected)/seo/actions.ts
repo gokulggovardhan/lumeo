@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { requireAdmin } from "@/lib/admin/auth";
 import { writeAuditLog } from "@/lib/admin/audit";
 import { canManageSeo } from "@/lib/admin/permissions";
@@ -57,6 +57,9 @@ export async function saveSeoSetting(formData: FormData) {
     changes: { route, robots_index: robotsIndex, robots_follow: robotsFollow },
   });
   revalidatePath("/admin/seo");
+  // Public SEO overrides are unstable_cache entries (24-hour revalidate for
+  // the KV puts budget); updateTag makes this save visible instantly.
+  updateTag("public-seo-setting");
   return successState("SEO record saved.");
 }
 
@@ -80,5 +83,6 @@ export async function deleteSeoSetting(formData: FormData) {
     changes: { route },
   });
   revalidatePath("/admin/seo");
+  updateTag("public-seo-setting");
   return successState("SEO record deleted.");
 }

@@ -30,7 +30,7 @@ Three separate things constrain the Python version, with three different strengt
 
 3.13 is the threshold that matters: graspologic's dependency marker is `python_version < "3.13"`, so at 3.13 and above it cannot be installed at all, even via `[all]`. Below that, the env check is the only thing standing between you and a different partitioner.
 
-`.github/workflows/graphify-refresh.yml` regenerates the graph on merge to main and opens a PR, so routine staleness is not your problem — but a hand-regenerated graph from a mismatched environment is.
+`.github/workflows/graphify-refresh.yml` regenerates the graph weekly (Mon 03:17 UTC, plus manual dispatch; changed 2026-12-20 limits protocol from every-merge) and opens a PR, so routine staleness up to a week is expected — but a hand-regenerated graph from a mismatched environment is still a problem.
 
 Do not commit `graphify-out/graph.html` (gitignored) or hand-edit anything under `graphify-out/`.
 

@@ -171,11 +171,17 @@ async function fetchPublicHomepageTools(): Promise<PublicHomepageTool[]> {
   }
 }
 
+// 24-hour revalidate (2026-12-20 KV limits incident): the previous 300s
+// cadence rewrote ~30 VINEXT_KV_CACHE keys up to 288x/day each and exceeded
+// the Cloudflare free-tier 1,000 KV puts/day. Freshness no longer depends
+// on the timer: admin tool saves call updateTag("public-pdf-catalog") and
+// updateTag("public-homepage-tools") for instant read-your-own-writes.
 export const getPublicPdfCatalog = unstable_cache(fetchPublicPdfCatalog, ["lumeo-public-pdf-catalog"], {
-  revalidate: 300,
+  revalidate: 86400,
   tags: ["public-pdf-catalog"],
 });
 
 export const getPublicHomepageTools = unstable_cache(fetchPublicHomepageTools, ["lumeo-public-homepage-tools"], {
-  revalidate: 300,
+  revalidate: 86400,
+  tags: ["public-homepage-tools"],
 });
