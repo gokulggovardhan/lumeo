@@ -9,7 +9,7 @@ import { AdminStatusBadge } from "@/components/admin/AdminStatusBadge";
 import { AdminSubmitButton } from "@/components/admin/AdminSubmitButton";
 import { requireAdmin } from "@/lib/admin/auth";
 import { getAdminMembers } from "@/lib/admin/data";
-import { asAdminFormAction } from "@/lib/admin/form-action";
+import { AdminActionForm } from "@/components/admin/AdminActionForm";
 import { canManageMembers } from "@/lib/admin/permissions";
 import {
   filterAdminMembers,
@@ -85,7 +85,7 @@ export default async function MembersPage({
             title="Add administrator"
             description="The person needs a Supabase Authentication account first (create one in the Supabase dashboard if they don't have one), then link them here by email."
           >
-            <form action={asAdminFormAction(addAdminMember)} className="grid gap-4 md:grid-cols-3">
+            <AdminActionForm action={addAdminMember} className="grid gap-4 md:grid-cols-3">
               <AdminFormField label="Email" name="email" type="email" />
               <label className="block text-sm font-semibold text-[#F0EAD6]">
                 Role
@@ -98,7 +98,7 @@ export default async function MembersPage({
               <div className="flex items-end">
                 <AdminSubmitButton pendingLabel="Adding...">Add administrator</AdminSubmitButton>
               </div>
-            </form>
+            </AdminActionForm>
           </AdminSectionCard>
 
           <AdminSectionCard title="Filters" description="Find an administrator by email or account ID, role, and access state.">
@@ -164,7 +164,7 @@ export default async function MembersPage({
                   isSelf ? (
                     <span key="self" className="text-xs font-semibold text-[#F0EAD6]/46">This is you</span>
                   ) : (
-                    <form key="update" action={asAdminFormAction(updateAdminMember)} className="flex flex-wrap items-center gap-2">
+                    <AdminActionForm key="update" action={updateAdminMember} className="flex flex-wrap items-center gap-2">
                       <input type="hidden" name="user_id" value={member.userId} />
                       <select name="role" defaultValue={member.role} className="min-h-9 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-input)] px-2 text-base sm:text-xs">
                         <option value="analyst">Analyst</option>
@@ -182,7 +182,7 @@ export default async function MembersPage({
                       >
                         Save
                       </AdminSubmitButton>
-                    </form>
+                    </AdminActionForm>
                   ),
                 ];
               })}
