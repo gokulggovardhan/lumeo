@@ -9,7 +9,7 @@ without exposing administrative tables directly.
 - The data layer calls Supabase RPC functions only.
 - Results are normalized into public-only types.
 - If Supabase is unavailable, local registry fallback keeps the site usable.
-- Public data is cached for 300 seconds.
+- Public data is cached for 24 hours; admin saves invalidate by tag instantly.
 
 ## RPC Security Model
 
@@ -75,8 +75,12 @@ The fallback does not expose raw database errors to public visitors.
 
 ## Cache Duration
 
-Public catalog data is cached server-side for 300 seconds. In this phase,
-Control Center changes may take up to five minutes to appear publicly.
+Public catalog data is cached server-side for 24 hours (86400 seconds).
+The earlier 300-second cadence exceeded the Cloudflare free-tier KV puts
+budget (1,000/day) on 2026-12-20. Freshness does not wait for the timer:
+Control Center tool saves call `updateTag("public-pdf-catalog")` and
+`updateTag("public-homepage-tools")`, and SEO save/delete calls
+`updateTag("public-seo-setting")`, so admin changes appear immediately.
 
 ## Accessibility
 

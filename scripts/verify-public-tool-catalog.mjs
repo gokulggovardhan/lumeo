@@ -66,7 +66,9 @@ try {
   assert(data.includes('import "server-only"'), "Public catalog data module must be server-only.");
   assert(data.includes("get_public_pdf_catalog"), "Data module must call catalog RPC.");
   assert(data.includes("get_public_homepage_tools"), "Data module must call homepage RPC.");
-  assert(data.includes("revalidate: 300"), "Public catalog data must use a 300-second cache.");
+  assert(!data.includes("revalidate: 300"), "Public catalog data must not return to a 300-second cache (KV puts budget).");
+  assert((data.match(/revalidate: 86400/g) ?? []).length === 2, "Catalog and homepage tools must use a 24-hour cache with tag invalidation.");
+  assert(data.includes('tags: ["public-pdf-catalog"]') && data.includes('tags: ["public-homepage-tools"]'), "Catalog and homepage caches must carry invalidation tags.");
   assert(data.includes("lumeo-public-pdf-catalog") && data.includes("lumeo-public-homepage-tools"), "Public catalog cache keys must be stable.");
   assert(!/\.from\(\"(pdf_tools|homepage_tool_slots|tool_categories)/.test(data), "Public data layer must not query admin tables directly.");
   assert(!/service_role/i.test(data), "Public data layer must not reference service_role.");
