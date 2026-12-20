@@ -105,6 +105,9 @@ jobs:
         env:
           CI: "1"
           LUMEO_FIDELITY_CLI: "1"
+          # No Supabase catalog in this job: fixture catalog (non-production
+          # only, see lib/public-catalog/data.ts) keeps tool pages usable.
+          LUMEO_CATALOG_FIXTURE: "1"
         run: npx playwright test --config=playwright.browser-conversion.config.ts
 
       - name: Upload conversion traces on failure
