@@ -59,6 +59,9 @@ jobs:
       - name: HEIC browser E2E
         env:
           HEIC_RESOLUTION_FIXTURE: /tmp/lumeo-heic-fixtures/fullres-with-thumbnail.heic
+          # No Supabase catalog in this job: fixture catalog (CI/non-prod
+          # only, see lib/public-catalog/data.ts) keeps the tool usable.
+          LUMEO_CATALOG_FIXTURE: "1"
         run: npm run test:e2e -- e2e/heic-to-jpeg.spec.ts --project=chromium --project=webkit --project=firefox
       - name: Production build
         run: npm run build
