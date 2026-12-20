@@ -1,9 +1,13 @@
-name: Lumeo Phase Watchdog (30 min)
+name: Lumeo Phase Watchdog (6 h)
 
 on:
   schedule:
-    # Twice per hour, UTC. GitHub scheduled starts may be delayed.
-    - cron: "7,37 * * * *"
+    # Every 6 hours, UTC (2026-12-20 limits protocol; was twice hourly).
+    # Run 50556677625 root cause: issue #698 body lacks a complete Phase
+    # 0-16 status table, so parseLedger fails safely every run -- at 30-min
+    # cadence that was a failure-mail flood. Signal recorded in ledger
+    # #698; restore a faster cadence only after the table is repaired.
+    - cron: "7 */6 * * *"
   # An exact first activation on protected main when this implementation
   # merges. Future scheduled runs remain the continuous monitor.
   push:
