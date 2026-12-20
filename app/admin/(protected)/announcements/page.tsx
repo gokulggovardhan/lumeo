@@ -9,7 +9,7 @@ import { AdminSubmitButton } from "@/components/admin/AdminSubmitButton";
 import { requireAdmin } from "@/lib/admin/auth";
 import { resolveAnnouncementStatus, type AnnouncementDisplayStatus } from "@/lib/admin/announcement-status";
 import { getAnnouncements } from "@/lib/admin/data";
-import { asAdminFormAction } from "@/lib/admin/form-action";
+import { AdminActionForm } from "@/components/admin/AdminActionForm";
 import { canManageAnnouncements } from "@/lib/admin/permissions";
 import { formatAdminDateTime, utcIsoToIstInputValue } from "@/lib/admin/timezone";
 import { deleteAnnouncement, saveAnnouncement, toggleAnnouncement } from "@/app/admin/(protected)/announcements/actions";
@@ -67,7 +67,7 @@ export default async function AnnouncementsPage({
           title={editing ? `Edit "${editing.title}"` : "Create announcement"}
           description="Keep messages concise and avoid urgent marketing language. Start/end times are IST (Asia/Kolkata)."
         >
-          <form action={asAdminFormAction(saveAnnouncement)} className="grid gap-4 md:grid-cols-2">
+          <AdminActionForm action={saveAnnouncement} className="grid gap-4 md:grid-cols-2">
             {editing && <input type="hidden" name="id" value={editing.id} />}
             <AdminFormField label="Title" name="title" defaultValue={editing?.title ?? ""} />
             <label className="block text-sm font-semibold text-[#F0EAD6]">
@@ -95,7 +95,7 @@ export default async function AnnouncementsPage({
                 </Link>
               )}
             </div>
-          </form>
+          </AdminActionForm>
         </AdminSectionCard>
       )}
       <AdminSectionCard title="Announcement records" description={canEdit ? "Owner and admin roles can edit or activate messages." : "Analyst access is read-only."}>
@@ -122,17 +122,17 @@ export default async function AnnouncementsPage({
                 >
                   Edit
                 </Link>
-                <form action={asAdminFormAction(toggleAnnouncement)}>
+                <AdminActionForm action={toggleAnnouncement}>
                   <input type="hidden" name="id" value={announcement.id} />
                   <input type="hidden" name="is_active" value={announcement.is_active ? "false" : "true"} />
                   <AdminSubmitButton variant="secondary" pendingLabel="Updating...">{announcement.is_active ? "Deactivate" : "Activate"}</AdminSubmitButton>
-                </form>
-                <form action={asAdminFormAction(deleteAnnouncement)}>
+                </AdminActionForm>
+                <AdminActionForm action={deleteAnnouncement}>
                   <input type="hidden" name="id" value={announcement.id} />
                   <AdminSubmitButton variant="danger" pendingLabel="Deleting..." confirmMessage={`Delete "${announcement.title}"? This cannot be undone.`}>
                     Delete
                   </AdminSubmitButton>
-                </form>
+                </AdminActionForm>
               </div>
               ) : "Read-only",
             ];

@@ -37,5 +37,5 @@ export type PublicHomepageTool = {
 export type PublicCatalogResult = {
   categories: PublicToolCategory[];
   tools: PublicPdfTool[];
-  source: "supabase" | "fallback";
+  source: "supabase" | "unavailable" | "fixture";
 };
