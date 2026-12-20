@@ -11,9 +11,11 @@ import type { ActionState } from "@/lib/admin/validation";
 
 export type AdminActionState = ActionState;
 
+// Some actions (errors lifecycle) return undefined on early-exit paths;
+// normalizeAdminActionResult turns that into a visible error, never silence.
 export type AdminServerAction = (
   formData: FormData,
-) => Promise<AdminActionState>;
+) => Promise<AdminActionState | undefined>;
 
 export const ADMIN_ACTION_UNEXPECTED_ERROR: AdminActionState = {
   ok: false,
