@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  adminLoginE2eBypassEnabled,
   checkRateLimit,
   connectingIp,
   rateLimitRuleFor,
@@ -88,4 +89,41 @@ test("global API shed applies to unknown /api POSTs only", async () => {
   assert.equal(shed?.status, 429);
   const page = new Request("https://lumeo.in/pdf/split", { headers });
   assert.equal(await checkRateLimit(page, env), null);
+});
+
+test("admin e2e bypass: loopback + flag only, production never bypasses", async () => {
+  const headers = { "cf-connecting-ip": "127.0.0.1" };
+  const loopback = () =>
+    new Request("http://127.0.0.1:8787/admin/login", { method: "POST", headers });
+  const production = () =>
+    new Request("https://lumeo.in/admin/login", { method: "POST", headers });
+
+  // Flag on loopback: even an exhausted login binding is bypassed, so the
+  // 15-sign-in Admin e2e lifecycle cannot shed its own WebKit project.
+  const e2eEnv = {
+    RL_ADMIN_LOGIN: fakeBinding(0),
+    LUMEO_ADMIN_E2E_RATE_LIMIT_BYPASS: "1",
+  };
+  assert.equal(adminLoginE2eBypassEnabled(loopback(), e2eEnv), true);
+  assert.equal(await checkRateLimit(loopback(), e2eEnv), null);
+
+  // Same flag on the production host must NOT bypass: limit still sheds.
+  assert.equal(adminLoginE2eBypassEnabled(production(), e2eEnv), false);
+  assert.equal((await checkRateLimit(production(), e2eEnv))?.status, 429);
+
+  // Loopback without the flag stays limited (no implicit local weakening).
+  const noFlagEnv = { RL_ADMIN_LOGIN: fakeBinding(0) };
+  assert.equal(adminLoginE2eBypassEnabled(loopback(), noFlagEnv), false);
+  assert.equal((await checkRateLimit(loopback(), noFlagEnv))?.status, 429);
+
+  // Bypass is scoped to admin login only; other rules stay enforced locally.
+  const feedbackEnv = {
+    RL_FEEDBACK: fakeBinding(0),
+    LUMEO_ADMIN_E2E_RATE_LIMIT_BYPASS: "1",
+  };
+  const feedback = new Request("http://127.0.0.1:8787/api/feedback", {
+    method: "POST",
+    headers,
+  });
+  assert.equal((await checkRateLimit(feedback, feedbackEnv))?.status, 429);
 });
