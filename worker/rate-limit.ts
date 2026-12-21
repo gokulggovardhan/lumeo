@@ -24,7 +24,8 @@ export interface RateLimitEnv {
 }
 
 interface RouteRule {
-  binding: keyof RateLimitEnv;
+  // Exclude the CI bypass flag: a rule binding is always a limiter binding.
+  binding: Exclude<keyof RateLimitEnv, "LUMEO_ADMIN_E2E_RATE_LIMIT_BYPASS">;
   retryAfterSeconds: number;
   message: string;
 }
@@ -83,7 +84,11 @@ export function adminLoginE2eBypassEnabled(
 ): boolean {
   if (env?.LUMEO_ADMIN_E2E_RATE_LIMIT_BYPASS !== "1") return false;
   const hostname = new URL(request.url).hostname;
-  return hostname === "127.0.0.1" || hostname === "localhost" || hostname === "::1";
+  return (
+    hostname === "127.0.0.1" ||
+    hostname === "localhost" ||
+    hostname === "[::1]"
+  );
 }
 
 export function connectingIp(request: Request): string | null {
