@@ -56,7 +56,12 @@ export function rateLimitRuleFor(
   pathname: string,
 ): RouteRule | null {
   if (method !== "POST") return null;
-  return ROUTE_RULES[pathname] ?? null;
+  // Normalise a single trailing slash so /admin/login/ cannot bypass.
+  const normalised =
+    pathname.length > 1 && pathname.endsWith("/")
+      ? pathname.slice(0, -1)
+      : pathname;
+  return ROUTE_RULES[normalised] ?? null;
 }
 
 export function connectingIp(request: Request): string | null {
