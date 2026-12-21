@@ -116,7 +116,10 @@ jobs:
         run: |
           set -euo pipefail
           for route in / /pdf-tools /pdf/merge /pdf/compress /pdf/edit /pdf/crop /pdf/watermark /heic-to-jpeg /sitemap.xml /robots.txt /favicon.ico; do
-            status="$(curl --location --silent --show-error --output /dev/null --write-out "%{http_code}" --max-time 30 "https://lumeo.in$route")"
+            # Do not follow 30x redirects: a public route redirected to
+            # login or a fallback page must fail the 200 gate. Canonical
+            # http/www redirects are asserted separately in the routing step.
+            status="$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" --max-time 30 --max-redirs 0 "https://lumeo.in$route")"
             [ "$status" = "200" ] || { echo "FAIL: $route returned HTTP $status"; exit 1; }
             echo "PASS: $route HTTP 200"
           done
