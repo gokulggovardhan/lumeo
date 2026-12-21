@@ -34,6 +34,8 @@ test("sensitive POST routes have rules; tool/page GETs never limited", () => {
   assert.equal(rateLimitRuleFor("GET", "/admin/login"), null);
   assert.equal(rateLimitRuleFor("GET", "/pdf/merge"), null);
   assert.equal(rateLimitRuleFor("POST", "/pdf/merge"), null);
+  assert.ok(rateLimitRuleFor("POST", "/admin/login/"));
+  assert.ok(rateLimitRuleFor("POST", "/api/feedback/"));
 });
 
 test("identity is cf-connecting-ip only, never forwarded headers", () => {
