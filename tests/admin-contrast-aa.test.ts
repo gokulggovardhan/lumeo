@@ -28,7 +28,7 @@ function resolve(name: string, scoped: boolean): string {
   let value: string | null = (scoped ? tokenValue(adminBlock, name) : null) ?? tokenValue(rootBlock, name);
   assert.ok(value, `${name} must be defined`);
   for (let depth = 0; depth < 8; depth += 1) {
-    const ref = value.match(/^var\((--[\w-]+)\)$/);
+    const ref: RegExpMatchArray | null = value.match(/^var\((--[\w-]+)\)$/);
     if (!ref) return value;
     value = (scoped ? tokenValue(adminBlock, ref[1]) : null) ?? tokenValue(rootBlock, ref[1]);
     assert.ok(value, `${ref[1]} must be defined`);
