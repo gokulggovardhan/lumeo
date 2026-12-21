@@ -105,6 +105,13 @@ test("admin e2e bypass: loopback + flag only, production never bypasses", async 
     LUMEO_ADMIN_E2E_RATE_LIMIT_BYPASS: "1",
   };
   assert.equal(adminLoginE2eBypassEnabled(loopback(), e2eEnv), true);
+  assert.equal(
+    adminLoginE2eBypassEnabled(
+      new Request("http://[::1]:8787/admin/login", { method: "POST", headers }),
+      e2eEnv,
+    ),
+    true,
+  );
   assert.equal(await checkRateLimit(loopback(), e2eEnv), null);
 
   // Same flag on the production host must NOT bypass: limit still sheds.
