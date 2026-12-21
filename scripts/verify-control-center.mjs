@@ -349,7 +349,7 @@ try {
   assert(packageJson.dependencies.next === "^16.4.5", "Next.js version changed unexpectedly.");
   assert(packageJson.dependencies.react === "^19.2.8", "React version changed unexpectedly.");
   assert(packageJson.dependencies["react-dom"] === "^19.2.8", "React DOM version changed unexpectedly.");
-  assert(packageJson.dependencies["firebase-admin"] === "^14.5.0", "firebase-admin version changed unexpectedly.");
+  assert(!("firebase-admin" in packageJson.dependencies), "firebase-admin is dead code (zero imports) and must not be re-added without a real consumer.");
 
   const protectedStatus = gitStatus(protectedNonAdminFiles);
   assert(!protectedStatus, `Protected non-admin files must not be modified by Control Center work:\n${protectedStatus}`);
