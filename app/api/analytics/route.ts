@@ -350,10 +350,10 @@ export async function POST(request: NextRequest) {
 
   // The raw address is used only as input to an HMAC rate-limit key. It is
   // never sent to Supabase and never stored.
+  // cf-connecting-ip only: client-supplied forwarded headers are spoofable
+  // and must never become a rate-limit identity.
   const networkIdentity =
-    request.headers.get("cf-connecting-ip") ??
-    request.headers.get("x-real-ip") ??
-    "unavailable";
+    request.headers.get("cf-connecting-ip") ?? "unavailable";
 
   const [visitorKey, sessionKey, requestKey] = await Promise.all([
     deriveAnalyticsKey(identitySecret, "visitor", visitorToken),

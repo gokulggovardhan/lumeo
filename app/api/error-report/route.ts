@@ -37,10 +37,20 @@ function sameOriginPageUrl(request: NextRequest) {
   }
 }
 
+const MAX_REQUEST_BYTES = 16384;
+
 export async function POST(request: NextRequest) {
+  const contentLength = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_BYTES) {
+    return NextResponse.json({ ok: false }, { status: 413 });
+  }
   let body: unknown;
   try {
-    body = await request.json();
+    const text = await request.text();
+    if (new TextEncoder().encode(text).byteLength > MAX_REQUEST_BYTES) {
+      return NextResponse.json({ ok: false }, { status: 413 });
+    }
+    body = JSON.parse(text);
   } catch {
     return NextResponse.json({ ok: false }, { status: 400 });
   }
@@ -82,7 +92,7 @@ export async function POST(request: NextRequest) {
 
   if (error) {
     if (/rate limit/i.test(error.message)) {
-      return NextResponse.json({ ok: false }, { status: 429 });
+      return NextResponse.json({ ok: false }, { status: 429, headers: { "Retry-After": "300" } });
     }
     return NextResponse.json({ ok: false }, { status: 500 });
   }
