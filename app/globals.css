@@ -50,6 +50,7 @@
   --atelier-ivory-100: #f2efe6;
   --atelier-ivory-200: #ded9cd;
   --atelier-ivory-300: #c9c4b8;
+  --atelier-ivory-400: #b3b0a2;
   --atelier-ivory-500: #9c9a8e;
   --atelier-ivory-700: #69665f;
   --atelier-sage-300: #94aa97;
@@ -1329,6 +1330,23 @@ a:active {
   background: transparent;
 }
 
+
+/* Admin Contrast AA (Batch A3): the global --text-subtle (#69665f) measures
+ * 2.27-3.18:1 on admin surfaces, below WCAG AA 4.5:1 for the 10-12px admin
+ * labels, table headers and placeholders that use it. Inside the protected
+ * Control Center only, the two lowest text steps shift up one ivory step
+ * (subtle -> ivory-500 #9c9a8e, muted -> ivory-400 #b3b0a2) so hierarchy
+ * order is preserved and every admin background clears 4.5:1 (guard:
+ * tests/admin-contrast-aa.test.ts). --lumeo-paper-600 is admin-only
+ * (placeholders, inbox meta) and joins the same step. Global tokens are
+ * unchanged, so public pages and the protected Merge/Split workspaces keep
+ * their current rendering; unifying the global token is a separate
+ * design-system decision. */
+.admin-control-center {
+  --text-subtle: var(--atelier-ivory-500);
+  --text-muted: var(--atelier-ivory-400);
+  --lumeo-paper-600: var(--atelier-ivory-500);
+}
 
 /* Protected Control Center form controls use a 16px mobile font floor.
  * iOS Safari zooms the visual viewport when focusing smaller form text; this

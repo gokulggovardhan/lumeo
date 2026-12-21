@@ -36,7 +36,7 @@ export function ControlCenterSidebar({
         <nav className="mt-4 space-y-6" aria-label="Admin navigation">
           {groups.map((group) => (
             <div key={group.id}>
-              <p className="px-3 text-[10px] font-bold uppercase tracking-[0.17em] text-[var(--text-subtle)]/80">
+              <p className="px-3 text-[10px] font-bold uppercase tracking-[0.17em] text-[var(--text-subtle)]">
                 {group.label}
               </p>
               <div className="mt-2 space-y-1">
