@@ -57,13 +57,11 @@ jobs:
             url="${base_url}${route}"
 
             status_code="$(
-              curl \
-                --location \
-                --silent \
-                --show-error \
-                --output /dev/null \
+              # Do not follow 30x redirects: a public route redirected to
+              # login or a fallback page must fail the 200 gate.
+              curl --silent --show-error --output /dev/null \
                 --write-out "%{http_code}" \
-                --max-time 30 \
+                --max-time 30 --max-redirs 0 \
                 "$url"
             )"
 
@@ -200,12 +198,13 @@ jobs:
             url="${base_url}${route}"
 
             headers="$(
-              curl \
-                --location \
-                --silent \
-                --show-error \
-                --head \
-                --max-time 30 \
+              # Single response only: a redirected social image must fail
+              # the 200 + image/* gates below, not pass via its target.
+              # Status/content-type are read from this one response (the
+              # awk END picks the final header block, so a 1xx interim
+              # such as 103 Early Hints cannot mask the real status).
+              curl --silent --show-error --head \
+                --max-time 30 --max-redirs 0 \
                 "$url"
             )"
 
