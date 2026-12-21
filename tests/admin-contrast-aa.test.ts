@@ -25,7 +25,7 @@ const adminBlockMatch = css.match(/\.admin-control-center\s*\{([^}]*)\}/);
 const adminBlock = adminBlockMatch ? adminBlockMatch[1] : "";
 
 function resolve(name: string, scoped: boolean): string {
-  let value = (scoped ? tokenValue(adminBlock, name) : null) ?? tokenValue(rootBlock, name);
+  let value: string | null = (scoped ? tokenValue(adminBlock, name) : null) ?? tokenValue(rootBlock, name);
   assert.ok(value, `${name} must be defined`);
   for (let depth = 0; depth < 8; depth += 1) {
     const ref = value.match(/^var\((--[\w-]+)\)$/);
