@@ -13,6 +13,9 @@ export interface RateLimitBinding {
 }
 
 export interface RateLimitEnv {
+  // CI-only escape hatch, set solely via `wrangler dev --var` in the Admin
+  // e2e workflow step. Never set in production wrangler config/vars.
+  LUMEO_ADMIN_E2E_RATE_LIMIT_BYPASS?: string;
   RL_ADMIN_LOGIN?: RateLimitBinding;
   RL_FEEDBACK?: RateLimitBinding;
   RL_ERROR_REPORT?: RateLimitBinding;
@@ -64,6 +67,25 @@ export function rateLimitRuleFor(
   return ROUTE_RULES[normalised] ?? null;
 }
 
+/**
+ * Admin e2e runs 15 real sign-ins (5 per browser project) against the local
+ * Worker inside one fixed 60s window, so the production login limit
+ * (10/60s per IP) sheds the 11th+ sign-in whenever the Chromium projects
+ * finish inside one clock minute — the WebKit project then times out on
+ * /admin/login. Mirror the catalog-fixture pattern: bypass ONLY the
+ * admin-login rule, ONLY with the explicit opt-in flag, and ONLY on a
+ * loopback host, so production (lumeo.in) can never bypass even if the
+ * flag were set there by mistake. All other rules stay enforced.
+ */
+export function adminLoginE2eBypassEnabled(
+  request: Request,
+  env: RateLimitEnv | undefined,
+): boolean {
+  if (env?.LUMEO_ADMIN_E2E_RATE_LIMIT_BYPASS !== "1") return false;
+  const hostname = new URL(request.url).hostname;
+  return hostname === "127.0.0.1" || hostname === "localhost" || hostname === "::1";
+}
+
 export function connectingIp(request: Request): string | null {
   const ip = request.headers.get("cf-connecting-ip")?.trim();
   return ip ? ip : null;
@@ -95,6 +117,9 @@ export async function checkRateLimit(
 ): Promise<Response | null> {
   const pathname = new URL(request.url).pathname;
   const rule = rateLimitRuleFor(request.method, pathname);
+  if (rule?.binding === "RL_ADMIN_LOGIN" && adminLoginE2eBypassEnabled(request, env)) {
+    return null;
+  }
   const ip = connectingIp(request);
   if (!ip || !env) return null;
 
