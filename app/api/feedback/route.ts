@@ -35,7 +35,11 @@ export const POST = withRouteHandlerCapture("/api/feedback", async (request: Nex
   }
   let body: unknown;
   try {
-    body = await request.json();
+    const text = await request.text();
+    if (new TextEncoder().encode(text).byteLength > MAX_REQUEST_BYTES) {
+      return NextResponse.json({ ok: false, message: "Message is too large." }, { status: 413 });
+    }
+    body = JSON.parse(text);
   } catch {
     return NextResponse.json({ ok: false, message: "Invalid request." }, { status: 400 });
   }
