@@ -26,7 +26,13 @@ function readApproxLocation(request: NextRequest) {
   return formatApproximateLocation(readCloudflareApproximateLocation(request));
 }
 
+const MAX_REQUEST_BYTES = 16384;
+
 export const POST = withRouteHandlerCapture("/api/feedback", async (request: NextRequest) => {
+  const contentLength = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_BYTES) {
+    return NextResponse.json({ ok: false, message: "Message is too large." }, { status: 413 });
+  }
   let body: unknown;
   try {
     body = await request.json();
@@ -83,7 +89,7 @@ export const POST = withRouteHandlerCapture("/api/feedback", async (request: Nex
     if (/rate limit/i.test(error.message)) {
       return NextResponse.json(
         { ok: false, message: "Too many messages. Please try again later." },
-        { status: 429 },
+        { status: 429, headers: { "Retry-After": "600" } },
       );
     }
 
