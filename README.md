@@ -174,6 +174,8 @@ Merge PDF is permanently locked except for bug, security, and compatibility fixe
 
 Split PDF is protected after Premium v2. Do not redesign or alter Split PDF without explicit approval.
 
+Governance: see [`LUMEO-MANIFEST.md`](./LUMEO-MANIFEST.md) — it wins on authority/cost/privacy/protected-tools conflicts.
+
 ## Development workflow
 
 The current workflow is:
