@@ -4,9 +4,13 @@
 // tools, each bundling many actions. The Lumeo name leads in the UI; the plain
 // function + literal route/slug sit beneath it for search and SEO.
 //
-// `processing` is the performance contract, not decoration: "browser" tools are
-// light enough to run smooth on a phone; anything heavier is "server" or
-// "hybrid" by design so nothing is forced onto the wrong path and lags.
+// `processing` is the privacy contract, not decoration: document processing
+// is on-browser only (no external document-processing server). Every tool
+// must say "browser"; "server"/"hybrid" exist in the type only so a future
+// genuinely different model would be an explicit, reviewed change — the
+// catalog-truth guard test fails if either is used. Downloading same-origin
+// runtime assets (PDF.js, Tesseract, LibreOffice WASM) is not document
+// processing and does not change this label.
 //
 // `route` on an action is set only where a real, working page exists today. New
 // actions ship by flipping `live` and adding a route -- no discovery-page code
@@ -109,7 +113,7 @@ export const lumeoTools: LumeoTool[] = [
       { label: "Compress", slug: "compress", route: "/pdf/compress", live: true, searchAliases: ["reduce", "reduce size", "shrink", "shrink pdf", "smaller", "smaller pdf", "file size", "make smaller", "save space", "optimize"] },
       { label: "Deep compress", slug: "deep-compress", route: "/pdf/compress", live: true },
       { label: "Grayscale", slug: "grayscale", route: "/pdf/compress", live: true },
-      { label: "Flatten", slug: "flatten", route: "/pdf/compress", live: true },
+      { label: "Flatten", slug: "flatten", live: false },
       { label: "Repair", slug: "repair", live: false },
       { label: "PDF/A", slug: "pdf-a", live: false },
     ],
@@ -119,9 +123,8 @@ export const lumeoTools: LumeoTool[] = [
     name: "Capture",
     plain: "Images to PDF",
     tag: "Turn photos and scans into a clean PDF.",
-    // Verified browser-only today (its one live action, JPG to PDF, has zero
-    // network calls). Revisit to "hybrid" only once a genuinely
-    // server-backed action (e.g. HEIC decode) actually ships live.
+    // Browser-only: JPG/PNG/WEBP to PDF and HEIC to JPEG decode/encode in
+    // a worker on-device. HEIC to PDF stays pending until qualified.
     processing: "browser",
     availability: "available",
     primaryRoute: "/pdf/jpg-to-pdf",
@@ -138,9 +141,8 @@ export const lumeoTools: LumeoTool[] = [
     name: "Render",
     plain: "PDF to images & text",
     tag: "Export pages as images, or pull the content out.",
-    // Verified browser-only today (its one live action, PDF to JPG, has zero
-    // network calls). Revisit to "hybrid" only once a genuinely
-    // server-backed action actually ships live.
+    // Browser-only: PDF to JPG/PNG/WEBP renders via PDF.js on-device;
+    // Extract Text reads the native text layer on-device.
     processing: "browser",
     availability: "available",
     primaryRoute: "/pdf/pdf-to-jpg",
@@ -220,7 +222,9 @@ export const lumeoTools: LumeoTool[] = [
     name: "Recognize",
     plain: "OCR — searchable scans",
     tag: "Make scanned PDFs searchable and selectable — via free Tesseract.",
-    processing: "server",
+    // On-browser Tesseract (already used inside Edit). Standalone
+    // Recognize exposure remains gated; do not flip live/route here.
+    processing: "browser",
     availability: "soon",
     actions: [
       { label: "Searchable PDF", slug: "searchable-pdf", live: false },
