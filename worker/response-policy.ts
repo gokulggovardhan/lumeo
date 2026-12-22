@@ -1,22 +1,27 @@
 const PRODUCTION_HOSTS = new Set(["lumeo.in", "www.lumeo.in"]);
 
 // Phase 1 CSP is report-only: it cannot block anything. The policy mirrors
-// the app's actual browser needs (same-origin by design; the only third-party
-// script origin is cdn.jsdelivr.net for zetaHelper.js, plus Supabase for the
-// admin browser client/Realtime). blob:/data: cover PDF/OCR previews,
-// downloads and embedded fonts; 'wasm-unsafe-eval' covers soffice/tesseract/
-// harfbuzz WASM; 'unsafe-inline' covers framework hydration, JSON-LD and
+// the app's actual browser needs (same-origin by design; third-party script
+// origins are cdn.jsdelivr.net for zetaHelper.js and
+// static.cloudflareinsights.com for the Cloudflare Web Analytics beacon the
+// zone injects, plus Supabase for the admin browser client/Realtime and
+// cloudflareinsights.com for the beacon's RUM posts). blob:/data: cover
+// PDF/OCR previews, downloads and embedded fonts; 'wasm-unsafe-eval' covers
+// soffice/tesseract/harfbuzz WASM; 'unsafe-eval' is required by the
+// Emscripten soffice.js office runtime (proven by production certification
+// report-only violations, 2026-12-21) and must be revisited before any
+// enforcement; 'unsafe-inline' covers framework hydration, JSON-LD and
 // React inline styles until a nonce/hash phase. No report-uri/report-to:
 // there is no existing safe collector, and a new unauthenticated endpoint
 // would be an abuse/quota surface. Violations surface in the visitor's own
 // console for origin discovery before any enforcement decision.
 export const CONTENT_SECURITY_POLICY_REPORT_ONLY = [
   "default-src 'self'",
-  "script-src 'self' blob: https://cdn.jsdelivr.net 'wasm-unsafe-eval' 'unsafe-inline'",
+  "script-src 'self' blob: https://cdn.jsdelivr.net https://static.cloudflareinsights.com 'wasm-unsafe-eval' 'unsafe-eval' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' blob: data:",
   "font-src 'self' blob: data:",
-  "connect-src 'self' blob: data: https://*.supabase.co wss://*.supabase.co",
+  "connect-src 'self' blob: data: https://*.supabase.co wss://*.supabase.co https://cloudflareinsights.com",
   "worker-src 'self' blob:",
   "child-src 'self' blob:",
   "frame-src 'self' blob:",
