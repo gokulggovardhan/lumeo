@@ -36,11 +36,11 @@ test("CSP phase 1 is report-only with the app's actual origins and no collector"
 
   for (const directive of [
     "default-src 'self'",
-    "script-src 'self' blob: https://cdn.jsdelivr.net 'wasm-unsafe-eval' 'unsafe-inline'",
+    "script-src 'self' blob: https://cdn.jsdelivr.net https://static.cloudflareinsights.com 'wasm-unsafe-eval' 'unsafe-eval' 'unsafe-inline'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' blob: data:",
     "font-src 'self' blob: data:",
-    "connect-src 'self' blob: data: https://*.supabase.co wss://*.supabase.co",
+    "connect-src 'self' blob: data: https://*.supabase.co wss://*.supabase.co https://cloudflareinsights.com",
     "worker-src 'self' blob:",
     "frame-src 'self' blob:",
     "media-src 'self' blob: data:",
@@ -53,9 +53,11 @@ test("CSP phase 1 is report-only with the app's actual origins and no collector"
     assert.ok(policy.includes(directive), `missing directive: ${directive}`);
   }
 
-  // No bare eval, no wildcard source, no cleartext origin, and no report
-  // collector endpoint in phase 1.
-  assert.ok(!policy.includes("'unsafe-eval'"));
+  // 'unsafe-eval' is present only because the Emscripten soffice.js office
+  // runtime requires it (production certification report-only violations
+  // 2026-12-21); it must be revisited before enforcement. No wildcard
+  // source, no cleartext origin, no report collector endpoint in phase 1.
+  assert.ok(policy.includes("'unsafe-eval'"));
   assert.doesNotMatch(policy, /(^|[\s;])\*([\s;]|$)/);
   assert.ok(!policy.includes("http:"));
   assert.ok(!policy.includes("report-uri"));
