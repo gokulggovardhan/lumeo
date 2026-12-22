@@ -235,22 +235,25 @@ try {
   const adminShell = read("components/admin/ControlCenterShell.tsx");
   const protectedLayout = read("app/admin/(protected)/layout.tsx");
 
+  // Admin B1 slim: attention + today's four numbers; detail stays on its
+  // own page and must not be duplicated on the Dashboard.
   for (const reader of [
     "getPdfTools",
     "getVerifiedTraffic",
     "getUnreadInboxCount",
-    "getFeedbackQueries",
     "getErrorLogSummary",
-    "getUnresolvedErrorLogs",
-    "getAuditLogs",
     "getSiteSettings",
   ]) {
     assert(overviewPage.includes(reader), `Admin V2 Dashboard must use real reader: ${reader}`);
   }
+  for (const reader of ["getFeedbackQueries", "getUnresolvedErrorLogs", "getAuditLogs"]) {
+    assert(!overviewPage.includes(reader), `Dashboard duplicates a page reader: ${reader}`);
+  }
+  for (const section of ["Requires attention", "Visitors", "Processing Success", "Downloads"]) {
+    assert(overviewPage.includes(section), `Admin V2 Dashboard section missing: ${section}`);
+  }
   for (const section of [
     "Platform status",
-    "Requires attention",
-    "Important metrics",
     "Processing health",
     "Tool activity",
     "Inbox summary",
@@ -258,9 +261,9 @@ try {
     "Recent Admin activity",
     "Quick actions",
   ]) {
-    assert(overviewPage.includes(section), `Admin V2 Dashboard section missing: ${section}`);
+    assert(!overviewPage.includes(section), `duplicated Dashboard section returned: ${section}`);
   }
-  assert(overviewPage.includes('label="Page Views"'), "Dashboard must surface real public page views.");
+  assert(overviewPage.includes('label="Visitors"'), "Dashboard must surface real unique visitors.");
   assert(overviewPage.includes('label="Tool Opens"'), "Dashboard must surface real tool opens.");
   assert(overviewPage.includes("maintenanceTools"), "Dashboard must surface real maintenance state.");
   assert(!overviewPage.includes("Feature Flags"), "Dashboard must not expose unwired feature flags.");
