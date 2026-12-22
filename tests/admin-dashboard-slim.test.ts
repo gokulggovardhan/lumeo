@@ -57,6 +57,7 @@ test("Admin B1 dashboard keeps honest unavailable states, never false zeros", ()
     assert.ok(dashboard.includes(href), `missing attention link: ${href}`);
   }
   // Private/dynamic Admin targets are never RSC-prefetched.
-  assert.equal((dashboard.match(/prefetch=\{false\}/g) ?? []).length, 2);
+  assert.match(dashboard, /href=\{item\.href\}\s+prefetch=\{false\}/);
+  assert.match(dashboard, /href="\/admin\/analytics" prefetch=\{false\}/);
   assert.doesNotMatch(dashboard, /fake|placeholder|AI insight/i);
 });
