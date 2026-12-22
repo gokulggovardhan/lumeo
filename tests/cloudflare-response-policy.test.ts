@@ -36,7 +36,7 @@ test("CSP phase 1 is report-only with the app's actual origins and no collector"
 
   for (const directive of [
     "default-src 'self'",
-    "script-src 'self' blob: https://cdn.jsdelivr.net https://static.cloudflareinsights.com 'wasm-unsafe-eval' 'unsafe-eval' 'unsafe-inline'",
+    "script-src 'self' blob: data: https://cdn.jsdelivr.net https://static.cloudflareinsights.com 'wasm-unsafe-eval' 'unsafe-eval' 'unsafe-inline'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' blob: data:",
     "font-src 'self' blob: data:",

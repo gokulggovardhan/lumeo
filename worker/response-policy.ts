@@ -8,8 +8,9 @@ const PRODUCTION_HOSTS = new Set(["lumeo.in", "www.lumeo.in"]);
 // cloudflareinsights.com for the beacon's RUM posts). blob:/data: cover
 // PDF/OCR previews, downloads and embedded fonts; 'wasm-unsafe-eval' covers
 // soffice/tesseract/harfbuzz WASM; 'unsafe-eval' is required by the
-// Emscripten soffice.js office runtime (proven by production certification
-// report-only violations, 2026-12-21) and must be revisited before any
+// Emscripten soffice.js office runtime, which also imports a data: module
+// (proven by production certification report-only violations, 2026-12-21/22)
+// and must be revisited before any
 // enforcement; 'unsafe-inline' covers framework hydration, JSON-LD and
 // React inline styles until a nonce/hash phase. No report-uri/report-to:
 // there is no existing safe collector, and a new unauthenticated endpoint
@@ -17,7 +18,7 @@ const PRODUCTION_HOSTS = new Set(["lumeo.in", "www.lumeo.in"]);
 // console for origin discovery before any enforcement decision.
 export const CONTENT_SECURITY_POLICY_REPORT_ONLY = [
   "default-src 'self'",
-  "script-src 'self' blob: https://cdn.jsdelivr.net https://static.cloudflareinsights.com 'wasm-unsafe-eval' 'unsafe-eval' 'unsafe-inline'",
+  "script-src 'self' blob: data: https://cdn.jsdelivr.net https://static.cloudflareinsights.com 'wasm-unsafe-eval' 'unsafe-eval' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' blob: data:",
   "font-src 'self' blob: data:",

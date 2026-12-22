@@ -121,6 +121,18 @@ async function selectRefreshedNativeRun(
   }
 }
 
+// Phase-1 CSP is report-only with deliberately no report collector, so
+// browsers log this exact nag on every page. It is not an app error and
+// not a violation; real report-only violations still fail below.
+function isReportOnlyCspNag(text: string): boolean {
+  return (
+    text.startsWith("The Content Security Policy '") &&
+    text.includes(
+      "was delivered in report-only mode, but does not specify a 'report-to'",
+    )
+  );
+}
+
 test("production Edit PDF loads the deployed pdf.js worker and detects text", async ({
   page,
 }) => {
@@ -152,7 +164,8 @@ test("production Edit PDF applies native formatting and exports a valid PDF", as
   const consoleErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
   page.on("console", (message) => {
-    if (message.type() === "error") consoleErrors.push(message.text());
+    if (message.type() === "error" && !isReportOnlyCspNag(message.text()))
+      consoleErrors.push(message.text());
   });
 
   await openEditPdfReady(page);
