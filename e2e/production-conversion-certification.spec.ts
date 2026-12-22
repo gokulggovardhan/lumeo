@@ -51,6 +51,18 @@ function isExpectedOfficePreflightAbort(request: Request): boolean {
   );
 }
 
+// Phase-1 CSP is report-only with deliberately no report collector, so
+// browsers log this exact nag on every page. It is not an app error and
+// not a violation; real report-only violations still fail below.
+function isReportOnlyCspNag(text: string): boolean {
+  return (
+    text.startsWith("The Content Security Policy '") &&
+    text.includes(
+      "was delivered in report-only mode, but does not specify a 'report-to'",
+    )
+  );
+}
+
 function watchConversionRuntime(page: Page): RuntimeWatch {
   const watch: RuntimeWatch = {
     pageErrors: [],
@@ -66,6 +78,7 @@ function watchConversionRuntime(page: Page): RuntimeWatch {
     if (message.type() !== "error") return;
 
     const text = message.text();
+    if (isReportOnlyCspNag(text)) return;
     const locationUrl = message.location().url;
     if (
       text === "Failed to load resource: the server responded with a status of 404 (Not Found)" &&
