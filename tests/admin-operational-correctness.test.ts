@@ -181,7 +181,9 @@ test("Admin runtime metadata is Cloudflare-native", () => {
   }
   assert.match(health, /LUMEO_BUILD_SHA/);
   assert.match(health, /LUMEO_DEPLOYMENT_ENV/);
-  assert.match(overview, /LUMEO_DEPLOYMENT_ENV/);
+  // Admin B1 slim: Dashboard keeps the build revision; deployment-env
+  // identity lives in Health/layout, not duplicated on the Overview.
+  assert.match(overview, /LUMEO_BUILD_SHA/);
   assert.match(errors, /LUMEO_BUILD_SHA/);
   assert.match(vite, /WORKERS_CI_COMMIT_SHA/);
   assert.match(vite, /LUMEO_BUILD_SHA/);
@@ -264,7 +266,7 @@ test("Admin Console uses IST consistently for display, scheduling, and audit dat
   assert.match(announcements, /istInputValueToUtcIso/);
 
   for (const [source, marker] of [
-    [dashboard, "Last seen (IST)"],
+    [dashboard, "Today (IST)"],
     [audit, "Time (IST)"],
     [errors, "First seen (IST)"],
     [members, "Last sign-in (IST)"],
