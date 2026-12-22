@@ -28,7 +28,9 @@ function settingEnabled(value: unknown) {
 // all-clear plus today's four numbers and the unread + critical counts.
 // Detail lives on its own page (Analytics, Tools, Inbox, Errors, Audit,
 // Health) and is linked from attention items, never duplicated here.
-// Unavailable data is shown as unavailable, never as zero.
+// Unavailable data is shown as unavailable, never as zero. Links use
+// prefetch={false}: Admin pages are private/dynamic, so RSC prefetch only
+// spends Supabase reads (and surfaced a WebKit access-control pageerror).
 export default async function AdminPage() {
   await requireAdmin();
   const today = istIsoDate();
@@ -183,6 +185,7 @@ export default async function AdminPage() {
               <Link
                 key={`${item.href}-${item.title}`}
                 href={item.href}
+                prefetch={false}
                 className="block rounded-xl border border-[var(--border-hairline)] bg-[rgba(var(--lumeo-paper-rgb),0.025)] p-3 transition hover:border-[var(--border-premium)] hover:bg-[rgba(var(--lumeo-paper-rgb),0.04)]"
               >
                 <div className="flex items-start justify-between gap-3">
@@ -220,7 +223,7 @@ export default async function AdminPage() {
             <p className="text-sm font-semibold text-[var(--text-primary)]">Today</p>
             <p className="mt-1 text-xs text-[var(--text-muted)]">Today (IST) · verified analytics only.</p>
           </div>
-          <Link href="/admin/analytics" className="text-xs font-semibold text-[var(--text-accent)] hover:underline">
+          <Link href="/admin/analytics" prefetch={false} className="text-xs font-semibold text-[var(--text-accent)] hover:underline">
             Analytics →
           </Link>
         </div>
