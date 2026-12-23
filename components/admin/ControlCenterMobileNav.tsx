@@ -7,7 +7,11 @@ import { BrandLockup } from "@/components/BrandMark";
 import { AdminIcon } from "@/components/admin/AdminIcons";
 import { AdminSignOutButton } from "@/components/admin/AdminSignOutButton";
 import { InboxCountBadge } from "@/components/admin/InboxCountBadge";
-import { groupedAdminNavigation, isActiveAdminRoute } from "@/lib/admin/navigation";
+import {
+  activeAdminSectionId,
+  isActiveAdminRoute,
+  sectionedAdminNavigation,
+} from "@/lib/admin/navigation";
 import type { AdminRole } from "@/lib/admin/types";
 
 export function ControlCenterMobileNav({
@@ -25,7 +29,8 @@ export function ControlCenterMobileNav({
   const pathname = usePathname();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const wrapperRef = useRef<HTMLElement>(null);
-  const groups = groupedAdminNavigation(role);
+  const sections = sectionedAdminNavigation(role);
+  const activeSection = activeAdminSectionId(pathname);
 
   // The server-rendered Menu button is visible before its React click
   // handler hydrates. Expose actual client readiness for real pointer tests.
@@ -63,14 +68,14 @@ export function ControlCenterMobileNav({
   }, [open]);
 
   return (
-    <header data-lumeo-admin-mobile-nav ref={wrapperRef} className="sticky top-0 z-40 border-b border-[var(--border-hairline)] bg-[rgba(17,19,16,0.9)] backdrop-blur-xl lg:hidden">
+    <header data-lumeo-admin-mobile-nav ref={wrapperRef} className="sticky top-0 z-40 border-b border-[var(--border-hairline)] bg-[rgba(255,255,255,0.92)] backdrop-blur-xl lg:hidden">
       <div className="flex min-h-16 items-center justify-between gap-3 px-4">
         <a
           href="/admin"
           className="rounded-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[rgba(var(--lumeo-gold-rgb),0.16)]"
-          aria-label="Lumeo Admin Dashboard"
+          aria-label="Lumeo Admin Overview"
         >
-          <BrandLockup markSize="h-8 w-8" />
+          <BrandLockup tone="dark" markSize="h-8 w-8" />
         </a>
 
         <div className="hidden min-w-0 flex-1 text-center sm:block">
@@ -98,7 +103,7 @@ export function ControlCenterMobileNav({
       {open ? (
         <div
           id="admin-mobile-menu"
-          className="absolute inset-x-3 top-[calc(100%+0.5rem)] max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl border border-[var(--border-default)] bg-[rgba(23,25,22,0.98)] p-3 shadow-[var(--shadow-xl)]"
+          className="absolute inset-x-3 top-[calc(100%+0.5rem)] max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl border border-[var(--border-default)] bg-white p-3 shadow-[var(--shadow-xl)]"
         >
           <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-[var(--border-hairline)] bg-[rgba(var(--lumeo-paper-rgb),0.035)] p-3">
             <div className="min-w-0">
@@ -110,36 +115,51 @@ export function ControlCenterMobileNav({
             </Link>
           </div>
 
-          <nav className="space-y-5" aria-label="Mobile Admin navigation">
-            {groups.map((group) => (
-              <div key={group.id}>
-                <p className="px-2 text-[10px] font-bold uppercase tracking-[0.17em] text-[var(--text-subtle)]">
-                  {group.label}
-                </p>
-                <div className="mt-2 grid gap-1.5">
-                  {group.items.map((item) => {
-                    const active = isActiveAdminRoute(pathname, item.href);
-                    return (
-                      <a
-                        key={item.href}
-                        href={item.href}
-                        aria-current={active ? "page" : undefined}
-                        onClick={() => setOpen(false)}
-                        className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition ${
-                          active
-                            ? "bg-[rgba(var(--lumeo-seal-rgb),0.14)] text-[var(--text-primary)]"
-                            : "text-[var(--text-muted)] hover:bg-[rgba(var(--lumeo-paper-rgb),0.04)] hover:text-[var(--text-primary)]"
-                        }`}
-                      >
-                        <AdminIcon name={item.icon} className={`h-4 w-4 ${active ? "text-[var(--text-accent)]" : "text-[var(--text-subtle)]"}`} />
-                        <span className="flex-1">{item.label}</span>
-                        {item.href === "/admin/inbox" ? <InboxCountBadge /> : null}
-                      </a>
-                    );
-                  })}
+          <nav className="space-y-1" aria-label="Mobile Admin navigation">
+            {sections.map((section) => {
+              const sectionActive = section.id === activeSection;
+              const showItems = sectionActive && section.items.length > 1;
+              return (
+                <div key={section.id}>
+                  <a
+                    href={section.href}
+                    aria-current={sectionActive && !showItems ? "page" : undefined}
+                    onClick={() => setOpen(false)}
+                    className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition ${
+                      sectionActive
+                        ? "bg-[rgba(var(--lumeo-seal-rgb),0.1)] text-[var(--text-primary)]"
+                        : "text-[var(--text-muted)] hover:bg-[rgba(var(--lumeo-paper-rgb),0.05)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    <AdminIcon name={section.icon} className={`h-4 w-4 ${sectionActive ? "text-[var(--text-accent)]" : "text-[var(--text-subtle)]"}`} />
+                    <span className="flex-1">{section.label}</span>
+                    {section.id === "inbox" ? <InboxCountBadge /> : null}
+                  </a>
+                  {showItems ? (
+                    <div className="mt-1 grid gap-0.5 pl-10">
+                      {section.items.map((item) => {
+                        const active = isActiveAdminRoute(pathname, item.href);
+                        return (
+                          <a
+                            key={item.href}
+                            href={item.href}
+                            aria-current={active ? "page" : undefined}
+                            onClick={() => setOpen(false)}
+                            className={`flex min-h-11 items-center rounded-lg px-2.5 text-[13px] font-semibold transition ${
+                              active
+                                ? "text-[var(--text-primary)] underline decoration-[var(--lumeo-gold-500)] decoration-2 underline-offset-4"
+                                : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                            }`}
+                          >
+                            {item.label}
+                          </a>
+                        );
+                      })}
+                    </div>
+                  ) : null}
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </nav>
 
           <div className="mt-4 border-t border-[var(--border-hairline)] pt-3">
