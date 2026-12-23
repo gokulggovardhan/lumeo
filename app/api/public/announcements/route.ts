@@ -8,6 +8,11 @@ export async function GET() {
   const items = await readPublicRpc("get_public_announcements");
   return NextResponse.json(
     Array.isArray(items) ? items : [],
-    { headers: { "Cache-Control": "private, no-store, max-age=0" } },
+    {
+      headers: {
+        "Cache-Control":
+          "public, max-age=60, s-maxage=60, stale-while-revalidate=300",
+      },
+    },
   );
 }
