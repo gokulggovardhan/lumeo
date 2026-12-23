@@ -1,4 +1,4 @@
-const PRODUCTION_HOSTS = new Set(["lumeo.in", "www.lumeo.in"]);
+const PRODUCTION_HOSTS = new Set(["lumeo.in", "www.lumeo.in", "admin.lumeo.in"]);
 
 // Phase 1 CSP is report-only: it cannot block anything. The policy mirrors
 // the app's actual browser needs (same-origin by design; third-party script
@@ -89,6 +89,16 @@ export function withProductionSecurityHeaders(
     "Content-Security-Policy-Report-Only",
     CONTENT_SECURITY_POLICY_REPORT_ONLY,
   );
+
+  // Admin surface is never indexed, on either host.
+  const requestUrl = new URL(request.url);
+  if (
+    requestUrl.hostname.toLowerCase() === "admin.lumeo.in" ||
+    requestUrl.pathname === "/admin" ||
+    requestUrl.pathname.startsWith("/admin/")
+  ) {
+    headers.set("X-Robots-Tag", "noindex, nofollow");
+  }
 
   // React #412 in the current React line decodes to "Connection closed.".
   // Partial/stale RSC payloads must never be replayed across navigation
