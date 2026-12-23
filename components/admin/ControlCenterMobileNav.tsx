@@ -145,7 +145,7 @@ export function ControlCenterMobileNav({
                             href={item.href}
                             aria-current={active ? "page" : undefined}
                             onClick={() => setOpen(false)}
-                            className={`flex min-h-10 items-center rounded-lg px-2.5 text-[13px] font-semibold transition ${
+                            className={`flex min-h-11 items-center rounded-lg px-2.5 text-[13px] font-semibold transition ${
                               active
                                 ? "text-[var(--text-primary)] underline decoration-[var(--lumeo-gold-500)] decoration-2 underline-offset-4"
                                 : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
