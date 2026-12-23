@@ -433,7 +433,7 @@ try {
   assert(!adminPage.includes("Bots & suspected automation"), "Primary Admin analytics must remain Real Audience only.");
   assert(adminPage.includes('label="Page Views"'), "Admin analytics page must display page views.");
   assert(adminPage.includes('label="Tool Opens"'), "Admin analytics page must display tool opens.");
-  assert(adminPage.includes("Top tools by opens"), "Admin analytics page must display top tools by opens.");
+  assert(adminPage.includes("Top 15 tools by opens"), "Admin analytics page must display top 15 tools by opens with its truncation cap labelled.");
   assert(adminPage.includes('title="Device"'), "Admin analytics page must display device summary.");
   assert(adminPage.includes('title="Browser"'), "Admin analytics page must display browser summary.");
   assert(adminPage.includes("Operating system"), "Admin analytics page must display operating-system summary.");
