@@ -35,7 +35,11 @@ function settingEnabled(value: unknown) {
 export default async function AdminPage() {
   await requireAdmin();
   const today = istIsoDate();
-  const weekStart = istIsoDate(new Date(Date.now() - 6 * 86_400_000));
+  const shiftIsoDate = (iso: string, days: number) => {
+    const [y, m, d] = iso.split("-").map(Number);
+    return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+  };
+  const weekStart = shiftIsoDate(today, -6);
   const [tools, analyticsToday, analyticsWeek, unreadInbox, errorSummary, settings] =
     await Promise.all([
       getPdfTools(),
@@ -48,7 +52,7 @@ export default async function AdminPage() {
       getSiteSettings(),
     ]);
   const weekDaily = analyticsWeek.data?.daily ?? null;
-  const yesterday = istIsoDate(new Date(Date.now() - 86_400_000));
+  const yesterday = shiftIsoDate(today, -1);
   const yesterdayRow = weekDaily?.find((row) => row.date === yesterday) ?? null;
   const deltaDetail = (todayValue: number, yesterdayValue: number | undefined, noun: string) => {
     if (yesterdayValue === undefined) return `${noun} today (IST).`;
