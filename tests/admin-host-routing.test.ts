@@ -35,11 +35,22 @@ test("public pages on the admin host redirect to the canonical apex", () => {
   });
 });
 
-test("apex and local hosts are untouched (apex /admin preserved)", () => {
+test("apex and www /admin redirect to the proven admin subdomain", () => {
+  assert.deepEqual(adminHostAction("https://lumeo.in/admin"), {
+    type: "redirect",
+    url: "https://admin.lumeo.in/admin",
+  });
+  assert.deepEqual(
+    adminHostAction("https://www.lumeo.in/admin/login?next=%2Fadmin"),
+    { type: "redirect", url: "https://admin.lumeo.in/admin/login?next=%2Fadmin" },
+  );
+});
+
+test("apex public pages and local hosts are untouched", () => {
   for (const url of [
-    "https://lumeo.in/admin",
-    "https://lumeo.in/admin/login",
-    "https://www.lumeo.in/admin",
+    "https://lumeo.in/",
+    "https://lumeo.in/pdf/merge",
+    "https://lumeo.in/administrator",
     "http://127.0.0.1:3001/admin",
   ]) {
     assert.equal(adminHostAction(url), null, url);
