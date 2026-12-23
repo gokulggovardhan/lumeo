@@ -91,12 +91,13 @@ test("Dashboard avoids retired status queries and reads current operational sour
   assert.doesNotMatch(data, /latestDailyMetricDate/);
   assert.doesNotMatch(page, /getSystemStatus/);
   assert.match(page, /getVerifiedTraffic\(/);
-  assert.match(page, /getAuditLogs\(5\)/);
   assert.match(page, /getErrorLogSummary\(\)/);
-  assert.match(page, /getUnresolvedErrorLogs\(5, 0\)/);
-  assert.match(page, /processingCancelled/);
-  assert.match(page, /unreconciledStarts/);
   assert.match(page, /getUnreadInboxCount\(\)/);
+  // Admin B1 slim: Audit/Errors/Analytics detail is not duplicated here.
+  assert.doesNotMatch(page, /getAuditLogs/);
+  assert.doesNotMatch(page, /getUnresolvedErrorLogs/);
+  assert.doesNotMatch(page, /processingCancelled/);
+  assert.doesNotMatch(page, /unreconciledStarts/);
   assert.match(page, /Requires attention/);
 });
 
@@ -180,7 +181,9 @@ test("Admin runtime metadata is Cloudflare-native", () => {
   }
   assert.match(health, /LUMEO_BUILD_SHA/);
   assert.match(health, /LUMEO_DEPLOYMENT_ENV/);
-  assert.match(overview, /LUMEO_DEPLOYMENT_ENV/);
+  // Admin B1 slim: Dashboard keeps the build revision; deployment-env
+  // identity lives in Health/layout, not duplicated on the Overview.
+  assert.match(overview, /LUMEO_BUILD_SHA/);
   assert.match(errors, /LUMEO_BUILD_SHA/);
   assert.match(vite, /WORKERS_CI_COMMIT_SHA/);
   assert.match(vite, /LUMEO_BUILD_SHA/);
@@ -251,7 +254,6 @@ test("Admin Console uses IST consistently for display, scheduling, and audit dat
   const tools = read("app/admin/(protected)/tools/page.tsx");
   const seo = read("app/admin/(protected)/seo/page.tsx");
   const settings = read("app/admin/(protected)/settings/page.tsx");
-  const activity = read("components/admin/analytics/RecentActivityTable.tsx");
   const topbar = read("components/admin/AdminTopbar.tsx");
   const mobile = read("components/admin/ControlCenterMobileNav.tsx");
 
@@ -263,14 +265,13 @@ test("Admin Console uses IST consistently for display, scheduling, and audit dat
   assert.match(announcements, /istInputValueToUtcIso/);
 
   for (const [source, marker] of [
-    [dashboard, "Last seen (IST)"],
+    [dashboard, "Today (IST)"],
     [audit, "Time (IST)"],
     [errors, "First seen (IST)"],
     [members, "Last sign-in (IST)"],
     [tools, "Updated (IST)"],
     [seo, "Updated (IST)"],
     [settings, "Updated (IST)"],
-    [activity, "Time (IST)"],
     [topbar, "Cloudflare · IST"],
     [mobile, "Cloudflare · IST"],
   ] as const) {
@@ -278,12 +279,14 @@ test("Admin Console uses IST consistently for display, scheduling, and audit dat
   }
 });
 
-test("Dashboard tool activity follows the same usable-state policy as public discovery", () => {
+test("Dashboard surfaces maintenance tools without duplicating the Tools page", () => {
   const dashboard = read("app/admin/(protected)/page.tsx");
-  assert.match(
-    dashboard,
-    /tool\.status !== "active" && tool\.status !== "beta"/,
-  );
+  // Admin B1 slim removed the Tool activity block; maintenance attention
+  // (the operational signal) is retained and links to /admin/tools.
+  assert.match(dashboard, /maintenanceTools/);
+  assert.match(dashboard, /tool\.status === "maintenance"/);
+  assert.doesNotMatch(dashboard, /Tool activity/);
+  assert.doesNotMatch(dashboard, /topToolsByOpens/);
 });
 
 

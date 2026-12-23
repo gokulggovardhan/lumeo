@@ -33,23 +33,26 @@ test("Admin Console V2 navigation is grouped and owner controls remain role-gate
 test("Admin Console V2 Dashboard derives attention and metrics from real protected readers", () => {
   const dashboard = read("app/admin/(protected)/page.tsx");
 
+  // Admin B1 slim: attention + today's four numbers only. Detail readers
+  // stay on their own pages; the Dashboard must not duplicate them.
   for (const reader of [
     "getPdfTools",
     "getVerifiedTraffic",
     "getUnreadInboxCount",
-    "getFeedbackQueries",
     "getErrorLogSummary",
-    "getUnresolvedErrorLogs",
-    "getAuditLogs",
     "getSiteSettings",
   ]) {
     assert.match(dashboard, new RegExp(reader));
   }
+  for (const reader of ["getFeedbackQueries", "getUnresolvedErrorLogs", "getAuditLogs"]) {
+    assert.ok(!dashboard.includes(reader), `Dashboard duplicates a page reader: ${reader}`);
+  }
 
+  for (const section of ["Requires attention", "Visitors", "Tool Opens", "Processing Success", "Downloads"]) {
+    assert.ok(dashboard.includes(section), `missing Dashboard section: ${section}`);
+  }
   for (const section of [
     "Platform status",
-    "Requires attention",
-    "Important metrics",
     "Processing health",
     "Tool activity",
     "Inbox summary",
@@ -57,7 +60,7 @@ test("Admin Console V2 Dashboard derives attention and metrics from real protect
     "Recent Admin activity",
     "Quick actions",
   ]) {
-    assert.ok(dashboard.includes(section), `missing Dashboard section: ${section}`);
+    assert.ok(!dashboard.includes(section), `duplicated Dashboard section returned: ${section}`);
   }
 
   assert.doesNotMatch(dashboard, /fake|placeholder|AI insight/i);

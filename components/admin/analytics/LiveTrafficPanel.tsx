@@ -6,7 +6,7 @@ import { AdminSectionCard } from "@/components/admin/AdminSectionCard";
 import type { VerifiedLiveTrafficData } from "@/lib/admin/live-analytics-types";
 import { formatLocationLabel } from "@/lib/analytics/location-names";
 
-const REFRESH_INTERVAL_MS = 10_000;
+const REFRESH_INTERVAL_MS = 60_000;
 
 function formatTime(value: string | null) {
   if (!value) return "None yet";
@@ -100,7 +100,7 @@ export function LiveTrafficPanel({
   return (
     <AdminSectionCard
       title="Live Traffic"
-      description="Near-real-time Real Audience page views. Auto-refreshes every 10 seconds; “active” means activity within the last five minutes."
+      description="Near-real-time Real Audience page views. Auto-refreshes every 60 seconds while this tab is visible; use Refresh now for an immediate update. “Active” means activity within the last five minutes."
       action={
         <button
           type="button"

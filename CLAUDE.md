@@ -1,3 +1,14 @@
+# Lumeo — governance pointer
+
+Governance for this repository lives in [`LUMEO-MANIFEST.md`](./LUMEO-MANIFEST.md)
+(solo owner final authority; Muse verifier review, never human/independent
+approval; no ChatGPT involvement; ₹0/shared free-tier quotas; on-browser
+processing only; Merge locked / Split protected; no billing/ads activation).
+Read it first; if anything below conflicts with it on governance, the
+manifest wins. [`AGENTS.md`](./AGENTS.md) carries the same pointer for other
+agents. Everything below this header is retained technical notes, not
+governance.
+
 ## graphify
 
 This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.

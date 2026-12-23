@@ -1,5 +1,39 @@
 const PRODUCTION_HOSTS = new Set(["lumeo.in", "www.lumeo.in"]);
 
+// Phase 1 CSP is report-only: it cannot block anything. The policy mirrors
+// the app's actual browser needs (same-origin by design; third-party script
+// origins are cdn.jsdelivr.net for zetaHelper.js and
+// static.cloudflareinsights.com for the Cloudflare Web Analytics beacon the
+// zone injects, plus Supabase for the admin browser client/Realtime and
+// cloudflareinsights.com for the beacon's RUM posts). blob:/data: cover
+// PDF/OCR previews, downloads and embedded fonts; 'wasm-unsafe-eval' covers
+// soffice/tesseract/harfbuzz WASM; 'unsafe-eval' is required by the
+// Emscripten soffice.js office runtime, which also imports a data: module
+// (proven by production certification report-only violations, 2026-12-21/22)
+// and must be revisited before any
+// enforcement; 'unsafe-inline' covers framework hydration, JSON-LD and
+// React inline styles until a nonce/hash phase. No report-uri/report-to:
+// there is no existing safe collector, and a new unauthenticated endpoint
+// would be an abuse/quota surface. Violations surface in the visitor's own
+// console for origin discovery before any enforcement decision.
+export const CONTENT_SECURITY_POLICY_REPORT_ONLY = [
+  "default-src 'self'",
+  "script-src 'self' blob: data: https://cdn.jsdelivr.net https://static.cloudflareinsights.com 'wasm-unsafe-eval' 'unsafe-eval' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' blob: data:",
+  "font-src 'self' blob: data:",
+  "connect-src 'self' blob: data: https://*.supabase.co wss://*.supabase.co https://cloudflareinsights.com",
+  "worker-src 'self' blob:",
+  "child-src 'self' blob:",
+  "frame-src 'self' blob:",
+  "media-src 'self' blob: data:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+  "manifest-src 'self'",
+].join("; ");
+
 function requiresCrossOriginIsolation(request: Request): boolean {
   const pathname = new URL(request.url).pathname;
   return (
@@ -51,6 +85,10 @@ export function withProductionSecurityHeaders(
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   headers.set("Strict-Transport-Security", "max-age=31536000");
+  headers.set(
+    "Content-Security-Policy-Report-Only",
+    CONTENT_SECURITY_POLICY_REPORT_ONLY,
+  );
 
   // React #412 in the current React line decodes to "Connection closed.".
   // Partial/stale RSC payloads must never be replayed across navigation

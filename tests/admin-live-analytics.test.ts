@@ -59,7 +59,7 @@ test("live Admin analytics remains verified, private and page-view based", () =>
   assert.doesNotMatch(route, /searchParams/);
   assert.doesNotMatch(route, /synthetic|automation|all/);
 
-  assert.match(panel, /REFRESH_INTERVAL_MS = 10_000/);
+  assert.match(panel, /REFRESH_INTERVAL_MS = 60_000/);
   assert.match(panel, /Hits · 60 sec/);
   assert.match(panel, /Active Visitors/);
   assert.match(panel, /Active Sessions/);

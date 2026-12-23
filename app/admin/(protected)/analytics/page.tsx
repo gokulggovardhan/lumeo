@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { AdminDataTable } from "@/components/admin/AdminDataTable";
 import { AdminEmptyState } from "@/components/admin/AdminEmptyState";
@@ -17,6 +18,35 @@ import {
   getVerifiedTraffic,
 } from "@/lib/admin/verified-analytics";
 import { formatLocationLabel } from "@/lib/analytics/location-names";
+
+// Detail sections start collapsed (native details/summary: no client JS,
+// keyboard accessible) so the page opens at a glance: live traffic, date
+// range and Real Audience metrics. Data is unchanged, only folded away.
+function CollapsedSection({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description: string;
+  children: ReactNode;
+}) {
+  return (
+    <details className="rounded-2xl border border-[var(--border-hairline)] bg-[rgba(24,27,23,0.72)] shadow-[0_18px_60px_rgba(0,0,0,0.14)] backdrop-blur-sm">
+      <summary className="cursor-pointer rounded-2xl px-5 py-4 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[rgba(var(--lumeo-aura-rgb),0.2)] sm:px-6">
+        <span className="text-sm font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+          {title}
+        </span>
+        <span className="mt-1 block max-w-3xl text-sm leading-5 text-[var(--text-muted)]">
+          {description}
+        </span>
+      </summary>
+      <div className="border-t border-[var(--border-hairline)] p-5 sm:p-6">
+        {children}
+      </div>
+    </details>
+  );
+}
 
 function formatDate(value: string | null) {
   return value ? formatAdminDateTime(value) : "None yet";
@@ -234,9 +264,9 @@ export default async function AnalyticsPage({
             }))}
           />
 
-          <AdminSectionCard
+          <CollapsedSection
             title="Geography"
-            description="Approximate Cloudflare network geography for verified page views only. No GPS, exact coordinates or addresses."
+            description="Approximate Cloudflare network geography for verified page views only. No GPS, exact coordinates or addresses. Countries, regions and cities each show the top 12."
           >
             <div className="grid gap-5 xl:grid-cols-[minmax(16rem,0.55fr)_minmax(0,1.45fr)]">
               <div className="rounded-xl border border-[var(--border-hairline)] p-4">
@@ -308,11 +338,11 @@ export default async function AnalyticsPage({
                 />
               </div>
             </div>
-          </AdminSectionCard>
+          </CollapsedSection>
 
-          <AdminSectionCard
+          <CollapsedSection
             title="Page performance"
-            description="Verified Real Audience traffic by public path for the selected range."
+            description="Top 25 pages by verified Real Audience page views for the selected range."
           >
             <AdminDataTable
               columns={["Page", "Page views", "Visitors", "Sessions"]}
@@ -329,15 +359,15 @@ export default async function AnalyticsPage({
                 />
               }
             />
-          </AdminSectionCard>
+          </CollapsedSection>
 
-          <AdminSectionCard
+          <CollapsedSection
             title="Tool usage"
-            description="Tool opening and successful processing remain separate business actions."
+            description="Tool opening and successful processing remain separate business actions. Each list shows the top 15 tools; tools outside the top 15 are not shown, which does not mean zero."
           >
             <div className="grid gap-4 lg:grid-cols-2">
               <AnalyticsBarList
-                title="Top tools by opens"
+                title="Top 15 tools by opens"
                 emptyText="No tool activity in this period."
                 items={data.topToolsByOpens.map((item) => ({
                   label: item.toolSlug,
@@ -345,7 +375,7 @@ export default async function AnalyticsPage({
                 }))}
               />
               <AnalyticsBarList
-                title="Tools by successful processing"
+                title="Top 15 tools by successful processing"
                 emptyText="No successful processing in this period."
                 items={data.topToolsBySuccess.map((item) => ({
                   label: item.toolSlug,
@@ -353,9 +383,9 @@ export default async function AnalyticsPage({
                 }))}
               />
             </div>
-          </AdminSectionCard>
+          </CollapsedSection>
 
-          <AdminSectionCard
+          <CollapsedSection
             title="Operation analytics"
             description="Processing metrics use correlated server-assigned attempt IDs. Historical uncorrelated events are excluded."
           >
@@ -442,9 +472,9 @@ export default async function AnalyticsPage({
                 No processing failures or cancellations in this period.
               </p>
             )}
-          </AdminSectionCard>
+          </CollapsedSection>
 
-          <AdminSectionCard
+          <CollapsedSection
             title="Audience environment"
             description="Each verified visitor is assigned once per dimension using their latest page-view environment in the selected range."
           >
@@ -482,11 +512,11 @@ export default async function AnalyticsPage({
             <p className="mt-3 text-xs text-[var(--text-muted)]">
               Each dimension reconciles to {summary!.uniqueVisitors} verified unique visitors.
             </p>
-          </AdminSectionCard>
+          </CollapsedSection>
 
-          <AdminSectionCard
+          <CollapsedSection
             title="Recent operational activity"
-            description="Latest verified tool and processing events. Ordinary page views stay in Live Traffic and are not repeated here."
+            description="Latest 40 verified tool and processing events. Ordinary page views stay in Live Traffic and are not repeated here."
           >
             {recent.error ? (
               <AdminEmptyState
@@ -515,7 +545,7 @@ export default async function AnalyticsPage({
                 }
               />
             )}
-          </AdminSectionCard>
+          </CollapsedSection>
 
           <details className="rounded-2xl border border-[var(--border-hairline)] bg-[rgba(var(--lumeo-paper-rgb),0.018)]">
             <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-[var(--text-secondary)]">
