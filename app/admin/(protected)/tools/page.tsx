@@ -66,6 +66,19 @@ export default async function ToolsPage({
       item.count,
     ]),
   );
+  // topToolsByOpens is capped at 15 by the verified-analytics RPC. When the
+  // list is full, a missing tool may still have opens, so it must not read
+  // as a false zero; a shorter list is complete and absence means zero.
+  const topToolsTruncated = opensBySlug.size >= 15;
+  const todayOpens = (slug: string) => {
+    const opens = opensBySlug.get(slug);
+    if (opens !== undefined) return opens;
+    return topToolsTruncated ? (
+      <span className="text-[var(--text-subtle)]">Outside top 15</span>
+    ) : (
+      0
+    );
+  };
 
   return (
     <div className="min-w-0 space-y-7">
@@ -166,7 +179,7 @@ export default async function ToolsPage({
                 <PublicToolLink key="route" route={tool.route} />,
                 <ToolState key="state" status={tool.status} enabled={tool.is_enabled} />,
                 maintenance ? tool.maintenance_message || "Maintenance status active" : <span className="text-[var(--text-subtle)]">Clear</span>,
-                usageAvailable ? opensBySlug.get(tool.slug) ?? 0 : <span className="text-[var(--text-subtle)]">Unavailable</span>,
+                usageAvailable ? todayOpens(tool.slug) : <span className="text-[var(--text-subtle)]">Unavailable</span>,
                 formatAdminDate(tool.updated_at),
                 null,
               ];
@@ -194,7 +207,7 @@ export default async function ToolsPage({
                 <input type="text" form={formId} name="maintenance_message" defaultValue={tool.maintenance_message ?? ""} placeholder="Message shown while unavailable" aria-label={`${tool.name} maintenance message`} maxLength={300} className="min-h-10 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-input)] px-2 text-base sm:text-xs" />
                 <p className="mt-2 text-xs text-[var(--text-subtle)]">{maintenance ? "Maintenance active; this message is shown publicly while the tool is blocked." : tool.maintenance_message ? "Saved message; shown only when Maintenance is selected." : "Optional message for the Maintenance state."}</p>
               </div>,
-              usageAvailable ? opensBySlug.get(tool.slug) ?? 0 : <span className="text-[var(--text-subtle)]">Unavailable</span>,
+              usageAvailable ? todayOpens(tool.slug) : <span className="text-[var(--text-subtle)]">Unavailable</span>,
               formatAdminDate(tool.updated_at),
               <AdminSubmitButton key="save" form={formId} variant="secondary" pendingLabel="Saving..." confirmMessage={`Save changes to "${tool.name}"? Live catalog availability can change immediately.`}>Save</AdminSubmitButton>,
             ];
