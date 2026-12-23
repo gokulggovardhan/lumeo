@@ -54,7 +54,6 @@ export function AnnouncementBanner() {
         const response = await fetch("/api/public/announcements", {
           method: "GET",
           credentials: "same-origin",
-          cache: "no-store",
         });
         if (cancelled || !response.ok) return;
         const data: unknown = await response.json();
