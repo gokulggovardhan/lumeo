@@ -4,6 +4,7 @@ import { AdminMetricCard } from "@/components/admin/AdminMetricCard";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminSectionCard } from "@/components/admin/AdminSectionCard";
 import { AdminStatusBadge } from "@/components/admin/AdminStatusBadge";
+import { OverviewTrendChart } from "@/components/admin/OverviewTrendChart";
 import { requireAdmin } from "@/lib/admin/auth";
 import {
   getPdfTools,
@@ -34,14 +35,27 @@ function settingEnabled(value: unknown) {
 export default async function AdminPage() {
   await requireAdmin();
   const today = istIsoDate();
-  const [tools, analyticsToday, unreadInbox, errorSummary, settings] =
+  const weekStart = istIsoDate(new Date(Date.now() - 6 * 86_400_000));
+  const [tools, analyticsToday, analyticsWeek, unreadInbox, errorSummary, settings] =
     await Promise.all([
       getPdfTools(),
       getVerifiedTraffic({ startDate: today, endDate: today }),
+      // One extra aggregate read for the 7-day chart + yesterday delta.
+      // No polling; B2 poll diet unchanged. Unavailable stays unavailable.
+      getVerifiedTraffic({ startDate: weekStart, endDate: today }),
       getUnreadInboxCount(),
       getErrorLogSummary(),
       getSiteSettings(),
     ]);
+  const weekDaily = analyticsWeek.data?.daily ?? null;
+  const yesterday = istIsoDate(new Date(Date.now() - 86_400_000));
+  const yesterdayRow = weekDaily?.find((row) => row.date === yesterday) ?? null;
+  const deltaDetail = (todayValue: number, yesterdayValue: number | undefined, noun: string) => {
+    if (yesterdayValue === undefined) return `${noun} today (IST).`;
+    const delta = todayValue - yesterdayValue;
+    if (delta === 0) return `${noun} today (IST) · same as yesterday.`;
+    return `${noun} today (IST) · ${delta > 0 ? "▲" : "▼"} ${Math.abs(delta)} vs yesterday.`;
+  };
 
   const gitCommitSha = process.env.LUMEO_BUILD_SHA ?? null;
   const analyticsUnavailable =
@@ -155,8 +169,8 @@ export default async function AdminPage() {
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        eyebrow="Admin Console V2"
-        title="Dashboard"
+        eyebrow="Admin Console"
+        title="Overview"
         description="What needs attention, and today's four numbers. Detail lives on each Admin page."
         meta={
           <div className="rounded-xl border border-[var(--border-hairline)] bg-[rgba(var(--lumeo-paper-rgb),0.025)] px-3 py-2 text-right">
@@ -234,8 +248,8 @@ export default async function AdminPage() {
           />
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <AdminMetricCard label="Visitors" value={summary.uniqueVisitors} detail="Unique visitors today." />
-            <AdminMetricCard label="Tool Opens" value={summary.toolOpens} detail="PDF tool workspaces opened today." tone="gold" />
+            <AdminMetricCard label="Visitors" value={summary.uniqueVisitors} detail={deltaDetail(summary.uniqueVisitors, yesterdayRow?.uniqueVisitors, "Unique visitors")} />
+            <AdminMetricCard label="Tool Opens" value={summary.toolOpens} detail={deltaDetail(summary.toolOpens, yesterdayRow?.toolOpens, "PDF tool workspaces opened")} tone="gold" />
             <AdminMetricCard
               label="Processing Success"
               value={successRate === null ? "N/A" : `${successRate}%`}
@@ -246,6 +260,21 @@ export default async function AdminPage() {
           </div>
         )}
       </section>
+
+      {weekDaily && weekDaily.length > 1 ? (
+        <OverviewTrendChart
+          points={weekDaily.map((row) => ({
+            date: row.date,
+            uniqueVisitors: row.uniqueVisitors,
+            toolOpens: row.toolOpens,
+          }))}
+        />
+      ) : (
+        <AdminEmptyState
+          title="7-day trend is unavailable"
+          description="The verified daily aggregate did not return enough days; no chart is drawn from invented data."
+        />
+      )}
     </div>
   );
 }
