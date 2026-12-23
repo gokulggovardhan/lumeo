@@ -1,5 +1,6 @@
 import handler from "vinext/server/fetch-handler";
 import { canonicalRedirectUrl } from "./canonical-routing";
+import { adminHostAction } from "./admin-host";
 import { withProductionSecurityHeaders } from "./response-policy";
 import { maybeHandleOfficeRuntimeRequest } from "./office-runtime";
 import { checkRateLimit, type RateLimitEnv } from "./rate-limit";
@@ -8,7 +9,7 @@ type FetchArgs = Parameters<typeof handler.fetch>;
 
 const worker = {
   async fetch(...args: FetchArgs) {
-    const request = args[0];
+    let request = args[0];
     const redirectUrl = canonicalRedirectUrl(
       request.url,
       request.headers.get("x-forwarded-proto"),
@@ -19,6 +20,24 @@ const worker = {
         request,
         Response.redirect(redirectUrl, 308),
       );
+    }
+
+    // admin.lumeo.in (same Worker): root rewrites to /admin, public
+    // paths redirect to the apex. Apex /admin is untouched here; its
+    // redirect to the subdomain ships only after the subdomain is proven.
+    const adminAction = adminHostAction(request.url);
+    if (adminAction?.type === "redirect") {
+      return withProductionSecurityHeaders(
+        request,
+        Response.redirect(adminAction.url, 308),
+      );
+    }
+    if (adminAction?.type === "rewrite") {
+      request = new Request(
+        new URL(adminAction.pathname, request.url).toString(),
+        request,
+      );
+      args[0] = request;
     }
 
     const rateLimited = await checkRateLimit(

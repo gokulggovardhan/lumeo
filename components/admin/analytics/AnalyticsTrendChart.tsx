@@ -64,14 +64,14 @@ export function AnalyticsTrendChart({
     <div className="min-w-0 max-w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-sm font-bold text-[#F0EAD6]">
+          <h3 className="text-sm font-bold text-[var(--text-primary)]">
             Real Audience daily trend
           </h3>
-          <p className="mt-1 text-xs text-[#F0EAD6]/46">
+          <p className="mt-1 text-xs text-[var(--text-subtle)]">
             {rangeLabel} · verified page views, visitors and sessions.
           </p>
         </div>
-        <div className="flex flex-wrap gap-3 text-xs text-[#F0EAD6]/58">
+        <div className="flex flex-wrap gap-3 text-xs text-[var(--text-muted)]">
           <span className="inline-flex items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-[#1E6B4A]" />
             Page views
@@ -113,7 +113,7 @@ export function AnalyticsTrendChart({
           <div className="mt-4 grid grid-cols-[2.5rem_minmax(0,1fr)] gap-2">
             <div
               aria-hidden="true"
-              className="flex h-36 flex-col justify-between pb-6 text-right text-[10px] tabular-nums text-[#F0EAD6]/38"
+              className="flex h-36 flex-col justify-between pb-6 text-right text-[10px] tabular-nums text-[var(--text-subtle)]"
             >
               <span>{tickValue(max, 1)}</span>
               <span>{tickValue(max, 2 / 3)}</span>
@@ -128,19 +128,19 @@ export function AnalyticsTrendChart({
               >
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-[#F0EAD6]/8"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-[rgba(var(--lumeo-paper-rgb),0.08)]"
                 />
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-1/3 h-[1px] bg-[#F0EAD6]/8"
+                  className="pointer-events-none absolute inset-x-0 top-1/3 h-[1px] bg-[rgba(var(--lumeo-paper-rgb),0.08)]"
                 />
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-2/3 h-[1px] bg-[#F0EAD6]/8"
+                  className="pointer-events-none absolute inset-x-0 top-2/3 h-[1px] bg-[rgba(var(--lumeo-paper-rgb),0.08)]"
                 />
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 bottom-6 h-[1px] bg-[#F0EAD6]/14"
+                  className="pointer-events-none absolute inset-x-0 bottom-6 h-[1px] bg-[rgba(var(--lumeo-paper-rgb),0.08)]"
                 />
 
                 <div className="absolute inset-x-0 bottom-0 top-0 flex items-stretch gap-1.5">
@@ -176,7 +176,7 @@ export function AnalyticsTrendChart({
                             aria-hidden="true"
                           />
                         </span>
-                        <span className="mt-1 h-5 text-[0.58rem] text-[#F0EAD6]/42">
+                        <span className="mt-1 h-5 text-[0.58rem] text-[var(--text-subtle)]">
                           {showLabel ? shortDate(point.date) : ""}
                         </span>
                       </button>

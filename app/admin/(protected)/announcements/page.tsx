@@ -70,7 +70,7 @@ export default async function AnnouncementsPage({
           <AdminActionForm action={saveAnnouncement} className="grid gap-4 md:grid-cols-2">
             {editing && <input type="hidden" name="id" value={editing.id} />}
             <AdminFormField label="Title" name="title" defaultValue={editing?.title ?? ""} />
-            <label className="block text-sm font-semibold text-[#F0EAD6]">
+            <label className="block text-sm font-semibold text-[var(--text-primary)]">
               Tone
               <select name="tone" defaultValue={editing?.tone ?? "information"} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3 text-base sm:text-sm">
                 {["information", "success", "warning", "maintenance"].map((tone) => (
@@ -83,14 +83,14 @@ export default async function AnnouncementsPage({
             <AdminFormField label="Link URL" name="link_url" defaultValue={editing?.link_url ?? ""} help="Must begin with / or https://." />
             <AdminFormField label="Starts at (IST)" name="starts_at" type="datetime-local" defaultValue={utcIsoToIstInputValue(editing?.starts_at ?? null)} />
             <AdminFormField label="Ends at (IST)" name="ends_at" type="datetime-local" defaultValue={utcIsoToIstInputValue(editing?.ends_at ?? null)} />
-            <label className="flex min-h-11 items-center gap-3 text-sm font-semibold text-[#F0EAD6]">
+            <label className="flex min-h-11 items-center gap-3 text-sm font-semibold text-[var(--text-primary)]">
               <input type="checkbox" name="is_active" defaultChecked={editing ? editing.is_active : true} className="h-4 w-4" />
               Active (shows on lumeo.in immediately, unless scheduled otherwise)
             </label>
             <div className="flex items-center gap-3 md:col-span-2">
               <AdminSubmitButton pendingLabel="Saving announcement...">{editing ? "Save changes" : "Create announcement"}</AdminSubmitButton>
               {editing && (
-                <Link href="/admin/announcements" className="text-sm font-semibold text-[#F0EAD6]/62 hover:text-[#F0EAD6]">
+                <Link href="/admin/announcements" className="text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)]">
                   Cancel edit
                 </Link>
               )}
@@ -109,7 +109,7 @@ export default async function AnnouncementsPage({
             });
 
             return [
-              <div key="title"><p className="font-semibold text-[#F0EAD6]">{announcement.title}</p><p className="text-xs text-[#F0EAD6]/46">{announcement.message}</p></div>,
+              <div key="title"><p className="font-semibold text-[var(--text-primary)]">{announcement.title}</p><p className="text-xs text-[var(--text-subtle)]">{announcement.message}</p></div>,
               announcement.tone,
               <AdminStatusBadge key="state" tone={statusTone[status]}>{statusLabel[status]}</AdminStatusBadge>,
               `${announcement.starts_at ? formatAdminDateTime(announcement.starts_at) : "Anytime"} - ${announcement.ends_at ? formatAdminDateTime(announcement.ends_at) : "No end"}`,
@@ -118,7 +118,7 @@ export default async function AnnouncementsPage({
               <div key="actions" className="flex flex-wrap items-center gap-2">
                 <Link
                   href={`/admin/announcements?edit=${announcement.id}`}
-                  className="rounded-lg border border-[#E8DFC8]/12 px-3 py-1.5 text-xs font-semibold text-[#F0EAD6]/80 hover:border-[#E8DFC8]/24"
+                  className="rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:border-[var(--border-subtle)]"
                 >
                   Edit
                 </Link>

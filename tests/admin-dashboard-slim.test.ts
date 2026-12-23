@@ -40,8 +40,11 @@ test("Admin B1 dashboard is attention plus exactly four numbers", () => {
   ]) {
     assert.ok(!dashboard.includes(removed), `duplicated block still present: ${removed}`);
   }
-  // Exactly one verified-traffic read (today); the 7-day duplicate is gone.
-  assert.equal((dashboard.match(/getVerifiedTraffic\(/g) ?? []).length, 1);
+  // Two verified-traffic reads: today (cards) + 7-day daily (chart/delta).
+  // Owner-requested chart 2026-12-23; no polling, no duplicated sections.
+  assert.equal((dashboard.match(/getVerifiedTraffic\(/g) ?? []).length, 2);
+  assert.match(dashboard, /OverviewTrendChart/);
+  assert.match(dashboard, /7-day trend is unavailable/);
 });
 
 test("Admin B1 dashboard keeps honest unavailable states, never false zeros", () => {

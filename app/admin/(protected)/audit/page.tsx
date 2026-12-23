@@ -98,7 +98,7 @@ export default async function AuditPage({
 
       <AdminSectionCard title="Filters" description="Narrow by action text, entity type, or IST calendar-date range.">
         <form method="get" className="grid gap-4 md:grid-cols-4">
-          <label className="block text-sm font-semibold text-[#F0EAD6]">
+          <label className="block text-sm font-semibold text-[var(--text-primary)]">
             Action contains
             <input
               type="text"
@@ -108,7 +108,7 @@ export default async function AuditPage({
               className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3 text-base text-[var(--lumeo-paper-50)] placeholder:text-[var(--lumeo-paper-600)] sm:text-sm"
             />
           </label>
-          <label className="block text-sm font-semibold text-[#F0EAD6]">
+          <label className="block text-sm font-semibold text-[var(--text-primary)]">
             Entity type
             <select
               name="entity_type"
@@ -121,7 +121,7 @@ export default async function AuditPage({
               ))}
             </select>
           </label>
-          <label className="block text-sm font-semibold text-[#F0EAD6]">
+          <label className="block text-sm font-semibold text-[var(--text-primary)]">
             From (IST)
             <input
               type="date"
@@ -130,7 +130,7 @@ export default async function AuditPage({
               className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3 text-base text-[var(--lumeo-paper-50)] sm:text-sm"
             />
           </label>
-          <label className="block text-sm font-semibold text-[#F0EAD6]">
+          <label className="block text-sm font-semibold text-[var(--text-primary)]">
             To (IST)
             <input
               type="date"
@@ -144,7 +144,7 @@ export default async function AuditPage({
               Apply filters
             </button>
             {(filters.action || filters.entityType || filters.startDate || filters.endDate) && (
-              <Link href="/admin/audit" className="min-h-11 rounded-xl border border-[#E8DFC8]/12 px-5 text-sm font-semibold leading-[2.75rem] text-[#F0EAD6]/70">
+              <Link href="/admin/audit" className="min-h-11 rounded-xl border border-[var(--border-subtle)] px-5 text-sm font-semibold leading-[2.75rem] text-[var(--text-secondary)]">
                 Clear
               </Link>
             )}
@@ -167,8 +167,8 @@ export default async function AuditPage({
             log.action,
             `${log.entity_type}${log.entity_id ? `:${log.entity_id}` : ""}`,
             <details key="summary" className="max-w-md">
-              <summary className="cursor-pointer font-semibold text-[#F0EAD6]">{log.summary}</summary>
-              <p className="mt-2 text-xs leading-5 text-[#F0EAD6]/50">
+              <summary className="cursor-pointer font-semibold text-[var(--text-primary)]">{log.summary}</summary>
+              <p className="mt-2 text-xs leading-5 text-[var(--text-muted)]">
                 Change details are intentionally summarized to avoid exposing sensitive values.
               </p>
             </details>,
@@ -182,12 +182,12 @@ export default async function AuditPage({
         />
         <div className="mt-4 flex gap-3">
           {page > 1 && (
-            <Link className="rounded-xl border border-[#E8DFC8]/12 px-4 py-2 text-sm font-semibold" href={`/admin/audit${buildQuery({ ...carryParams, page: String(page - 1) })}`}>
+            <Link className="rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-sm font-semibold" href={`/admin/audit${buildQuery({ ...carryParams, page: String(page - 1) })}`}>
               Previous
             </Link>
           )}
           {hasNextPage && (
-            <Link className="rounded-xl border border-[#E8DFC8]/12 px-4 py-2 text-sm font-semibold" href={`/admin/audit${buildQuery({ ...carryParams, page: String(page + 1) })}`}>
+            <Link className="rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-sm font-semibold" href={`/admin/audit${buildQuery({ ...carryParams, page: String(page + 1) })}`}>
               Next
             </Link>
           )}

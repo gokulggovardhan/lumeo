@@ -78,7 +78,7 @@ export default async function SeoPage({
       {canEdit && (
         <AdminSectionCard title={existing ? `Edit "${prefillRoute}"` : "Route SEO record"} description="Title maximum 70 characters. Description maximum 170 characters.">
           <AdminActionForm action={saveSeoSetting} className="grid gap-4 md:grid-cols-2">
-            <label className="block text-sm font-semibold text-[#F0EAD6]">
+            <label className="block text-sm font-semibold text-[var(--text-primary)]">
               Route
               <select name="route" defaultValue={prefillRoute} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3 text-base sm:text-sm">
                 {publicRoutes.map((route) => (
@@ -93,8 +93,8 @@ export default async function SeoPage({
             <AdminFormField label="Description" name="description" defaultValue={existing?.description ?? ""} />
             <AdminFormField label="Open Graph title" name="open_graph_title" defaultValue={existing?.open_graph_title ?? ""} />
             <AdminFormField label="Open Graph description" name="open_graph_description" defaultValue={existing?.open_graph_description ?? ""} />
-            <label className="flex min-h-11 items-center gap-3 text-sm font-semibold text-[#F0EAD6]"><input type="checkbox" name="robots_index" defaultChecked={existing?.robots_index ?? true} className="h-4 w-4" />Index</label>
-            <label className="flex min-h-11 items-center gap-3 text-sm font-semibold text-[#F0EAD6]"><input type="checkbox" name="robots_follow" defaultChecked={existing?.robots_follow ?? true} className="h-4 w-4" />Follow</label>
+            <label className="flex min-h-11 items-center gap-3 text-sm font-semibold text-[var(--text-primary)]"><input type="checkbox" name="robots_index" defaultChecked={existing?.robots_index ?? true} className="h-4 w-4" />Index</label>
+            <label className="flex min-h-11 items-center gap-3 text-sm font-semibold text-[var(--text-primary)]"><input type="checkbox" name="robots_follow" defaultChecked={existing?.robots_follow ?? true} className="h-4 w-4" />Follow</label>
             <div className="md:col-span-2"><AdminSubmitButton pendingLabel="Saving SEO...">Save SEO record</AdminSubmitButton></div>
           </AdminActionForm>
         </AdminSectionCard>
@@ -112,7 +112,7 @@ export default async function SeoPage({
               <div key="actions" className="flex flex-wrap items-center gap-2">
                 <Link
                   href={`/admin/seo?route=${encodeURIComponent(record.route)}`}
-                  className="rounded-lg border border-[#E8DFC8]/12 px-3 py-1.5 text-xs font-semibold text-[#F0EAD6]/80 hover:border-[#E8DFC8]/24"
+                  className="rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:border-[var(--border-subtle)]"
                 >
                   Edit
                 </Link>

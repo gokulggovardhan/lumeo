@@ -20,7 +20,7 @@ export function AdminMetricCard({
   }[tone];
 
   return (
-    <div className="h-full rounded-2xl border border-[var(--border-hairline)] bg-[rgba(var(--lumeo-paper-rgb),0.026)] p-4 transition hover:border-[var(--border-subtle)] sm:p-5">
+    <div className="h-full rounded-2xl border border-[var(--border-hairline)] bg-white p-4 shadow-[var(--shadow-sm)] transition hover:border-[var(--border-subtle)] sm:p-5">
       <div className="flex items-center gap-2">
         <span className={`h-1.5 w-1.5 rounded-full ${toneClass}`} aria-hidden="true" />
         <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--text-subtle)]">
