@@ -32,7 +32,6 @@ const files = [
   "components/analytics/AnalyticsPageView.tsx",
   "components/admin/analytics/AnalyticsTrendChart.tsx",
   "components/admin/analytics/AnalyticsBarList.tsx",
-  "components/admin/analytics/AnalyticsDistribution.tsx",
   "components/admin/analytics/AnalyticsPrivacyNotice.tsx",
   "components/admin/analytics/LiveTrafficPanel.tsx",
   "docs/PRIVACY_ANALYTICS.md",
