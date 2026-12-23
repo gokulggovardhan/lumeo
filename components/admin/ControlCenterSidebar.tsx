@@ -78,7 +78,7 @@ export function ControlCenterSidebar({
                           key={item.href}
                           href={item.href}
                           aria-current={active ? "page" : undefined}
-                          className={`flex min-h-9 items-center rounded-lg px-2.5 text-[13px] font-semibold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[rgba(var(--lumeo-gold-rgb),0.2)] ${
+                          className={`flex min-h-11 items-center rounded-lg px-2.5 text-[13px] font-semibold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[rgba(var(--lumeo-gold-rgb),0.2)] ${
                             active
                               ? "text-[var(--text-primary)] underline decoration-[var(--lumeo-gold-500)] decoration-2 underline-offset-4"
                               : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
