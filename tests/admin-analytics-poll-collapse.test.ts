@@ -56,7 +56,10 @@ test("Admin B2: tools outside top 15 are not false zeros", () => {
 test("Admin B2: public announcement banner is briefly cacheable", () => {
   const route = read("app/api/public/announcements/route.ts");
   assert.match(route, /public, max-age=60, s-maxage=60, stale-while-revalidate=300/);
-  assert.doesNotMatch(route, /no-store/);
+  // B2 verifier condition (B3): error-empty (null) response is no-store,
+  // success stays public-cacheable above.
+  assert.match(route, /items === null/);
+  assert.match(route, /"Cache-Control": "no-store"/);
   const banner = read("components/AnnouncementBanner.tsx");
   assert.doesNotMatch(banner, /cache: "no-store"/);
   // Fail-open behaviour preserved.

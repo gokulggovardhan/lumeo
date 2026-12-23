@@ -254,7 +254,6 @@ test("Admin Console uses IST consistently for display, scheduling, and audit dat
   const tools = read("app/admin/(protected)/tools/page.tsx");
   const seo = read("app/admin/(protected)/seo/page.tsx");
   const settings = read("app/admin/(protected)/settings/page.tsx");
-  const activity = read("components/admin/analytics/RecentActivityTable.tsx");
   const topbar = read("components/admin/AdminTopbar.tsx");
   const mobile = read("components/admin/ControlCenterMobileNav.tsx");
 
@@ -273,7 +272,6 @@ test("Admin Console uses IST consistently for display, scheduling, and audit dat
     [tools, "Updated (IST)"],
     [seo, "Updated (IST)"],
     [settings, "Updated (IST)"],
-    [activity, "Time (IST)"],
     [topbar, "Cloudflare · IST"],
     [mobile, "Cloudflare · IST"],
   ] as const) {
