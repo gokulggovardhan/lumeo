@@ -129,3 +129,28 @@ test("production RSC responses are non-cacheable and vary by navigation headers"
     assert.match(vary, new RegExp(value, "i"));
   }
 });
+
+test("admin subdomain and apex /admin carry noindex with production headers", () => {
+  for (const url of [
+    "https://admin.lumeo.in/",
+    "https://admin.lumeo.in/admin/login",
+    "https://lumeo.in/admin",
+  ]) {
+    const response = withProductionSecurityHeaders(
+      new Request(url),
+      new Response("ok"),
+    );
+    assert.equal(response.headers.get("x-robots-tag"), "noindex, nofollow", url);
+    assert.equal(response.headers.get("x-frame-options"), "DENY", url);
+    assert.equal(
+      response.headers.get("strict-transport-security"),
+      "max-age=31536000",
+      url,
+    );
+  }
+  const publicResponse = withProductionSecurityHeaders(
+    new Request("https://lumeo.in/pdf/merge"),
+    new Response("ok"),
+  );
+  assert.equal(publicResponse.headers.get("x-robots-tag"), null);
+});
