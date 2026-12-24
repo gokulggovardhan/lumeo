@@ -63,6 +63,7 @@ test("download route is owner-only, fail-closed, audit-gated, no-store", () => {
   assert.ok(route.includes("audit log could not be recorded"), "audit gate missing");
   assert.ok(route.includes('"Cache-Control": "no-store"'), "no-store missing");
   assert.ok(route.includes("attachment; filename="), "download disposition missing");
+  assert.ok(route.includes(".range(from, from + 999)"), "paginated read missing (silent truncation risk)");
   assert.ok(!/feedback_queries|admin_members|service_role/i.test(route), "banned source in route");
 });
 
