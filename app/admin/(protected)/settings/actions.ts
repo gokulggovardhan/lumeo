@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/admin/auth";
 import { writeAuditLog } from "@/lib/admin/audit";
+import { auditedActionState } from "@/lib/admin/form-action";
 import { canManageSettings } from "@/lib/admin/permissions";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -10,7 +11,6 @@ import {
   formBoolean,
   formString,
   isAllowedSetting,
-  successState,
 } from "@/lib/admin/validation";
 import type { Json } from "@/lib/supabase/database.types";
 
@@ -87,7 +87,7 @@ export async function updateSiteSetting(formData: FormData) {
 
   if (error) return errorState("Setting could not be saved.");
 
-  await writeAuditLog({
+  const audit = await writeAuditLog({
     action: "setting.update",
     entityType: "site_setting",
     entityId: key,
@@ -107,5 +107,5 @@ export async function updateSiteSetting(formData: FormData) {
   // maintenance_mode is evaluated by proxy.ts against live database state,
   // so the next public request reflects the new value without a page cache
   // invalidation step.
-  return successState("Setting saved.");
+  return auditedActionState("Setting saved.", audit.ok);
 }
