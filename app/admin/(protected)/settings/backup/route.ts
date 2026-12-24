@@ -16,8 +16,20 @@ export async function GET() {
   const supabase = await createClient();
   const data = {} as BackupData;
   for (const table of BACKUP_TABLES) {
-    const { data: rows, error } = await supabase.from(table).select("*");
-    if (error || !rows) {
+    // Paginated read: a single select("*") would silently truncate at the
+    // PostgREST row cap and produce a checksummed-but-partial backup.
+    const rows: unknown[] = [];
+    let readError = false;
+    for (let from = 0; ; from += 1000) {
+      const { data: page, error } = await supabase
+        .from(table)
+        .select("*")
+        .range(from, from + 999);
+      if (error || !page) { readError = true; break; }
+      rows.push(...page);
+      if (page.length < 1000) break;
+    }
+    if (readError) {
       return new Response("Backup unavailable: a data source could not be read. No partial backup was created.", {
         status: 503,
         headers: { "Cache-Control": "no-store" },
