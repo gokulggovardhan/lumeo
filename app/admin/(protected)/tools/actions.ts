@@ -3,13 +3,13 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { requireAdmin } from "@/lib/admin/auth";
 import { writeAuditLog } from "@/lib/admin/audit";
+import { auditedActionState } from "@/lib/admin/form-action";
 import { canManageTools } from "@/lib/admin/permissions";
 import { createClient } from "@/lib/supabase/server";
 import {
   errorState,
   formBoolean,
   formString,
-  successState,
   validateToolStatus,
 } from "@/lib/admin/validation";
 
@@ -46,7 +46,7 @@ export async function updateTool(formData: FormData) {
 
   if (error || !updatedTool) return errorState("Tool could not be updated.");
 
-  await writeAuditLog({
+  const audit = await writeAuditLog({
     action: "tool.update",
     entityType: "pdf_tool",
     entityId: id,
@@ -71,5 +71,5 @@ export async function updateTool(formData: FormData) {
   // page load, not just eventually.
   updateTag("public-pdf-catalog");
   updateTag("public-homepage-tools");
-  return successState("Tool updated.");
+  return auditedActionState("Tool updated.", audit.ok);
 }

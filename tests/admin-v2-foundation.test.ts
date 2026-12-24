@@ -18,14 +18,22 @@ test("Admin Console V2 keeps server authorization and private session boundaries
   assert.doesNotMatch(shell, /service_role|SUPABASE_SERVICE_ROLE_KEY/);
 });
 
-test("Admin Console V2 navigation is grouped and owner controls remain role-gated", () => {
+test("Admin Console navigation is six sections and owner controls remain role-gated", () => {
   const navigation = read("lib/admin/navigation.ts");
 
-  for (const group of ["main", "operations", "content", "governance", "owner"]) {
-    assert.match(navigation, new RegExp(`group: "${group}"`));
+  // Admin D: exactly six top-level sections, all 11 pages preserved.
+  for (const section of ["overview", "inbox", "tools", "content", "insights", "system"]) {
+    assert.match(navigation, new RegExp(`section: "${section}"`));
+  }
+  for (const href of [
+    "/admin", "/admin/inbox", "/admin/tools", "/admin/announcements",
+    "/admin/seo", "/admin/analytics", "/admin/health", "/admin/errors",
+    "/admin/audit", "/admin/members", "/admin/settings",
+  ]) {
+    assert.ok(navigation.includes(`href: "${href}"`), `nav route missing: ${href}`);
   }
 
-  assert.match(navigation, /label: "Dashboard", href: "\/admin"/);
+  assert.match(navigation, /label: "Overview", href: "\/admin"/);
   assert.match(navigation, /label: "Administrators"[\s\S]*roles: \["owner"\]/);
   assert.match(navigation, /label: "Settings"[\s\S]*roles: \["owner"\]/);
 });

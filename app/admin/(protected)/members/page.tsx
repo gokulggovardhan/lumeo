@@ -87,7 +87,7 @@ export default async function MembersPage({
           >
             <AdminActionForm action={addAdminMember} className="grid gap-4 md:grid-cols-3">
               <AdminFormField label="Email" name="email" type="email" />
-              <label className="block text-sm font-semibold text-[#F0EAD6]">
+              <label className="block text-sm font-semibold text-[var(--text-primary)]">
                 Role
                 <select name="role" defaultValue="analyst" className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3 text-base sm:text-sm">
                   <option value="analyst">Analyst — read-only</option>
@@ -162,7 +162,7 @@ export default async function MembersPage({
                   formatDate(member.lastSignInAt),
                   formatDate(member.createdAt),
                   isSelf ? (
-                    <span key="self" className="text-xs font-semibold text-[#F0EAD6]/46">This is you</span>
+                    <span key="self" className="text-xs font-semibold text-[var(--text-subtle)]">This is you</span>
                   ) : (
                     <AdminActionForm key="update" action={updateAdminMember} className="flex flex-wrap items-center gap-2">
                       <input type="hidden" name="user_id" value={member.userId} />
@@ -171,7 +171,7 @@ export default async function MembersPage({
                         <option value="admin">Admin</option>
                         <option value="owner">Owner</option>
                       </select>
-                      <label className="flex items-center gap-1.5 text-xs font-semibold text-[#F0EAD6]">
+                      <label className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
                         <input type="checkbox" name="is_active" defaultChecked={member.isActive} className="h-3.5 w-3.5" />
                         Active
                       </label>

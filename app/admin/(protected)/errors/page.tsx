@@ -160,7 +160,7 @@ export default async function ErrorsPage({
 
       <AdminSectionCard title="Filters" description="Narrow verified error records without exposing raw diagnostics.">
         <form method="get" className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          <label className="block text-sm font-semibold text-[#F0EAD6]">
+          <label className="block text-sm font-semibold text-[var(--text-primary)]">
             Message contains
             <input
               type="text"
@@ -170,7 +170,7 @@ export default async function ErrorsPage({
               className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3 text-base text-[var(--lumeo-paper-50)] placeholder:text-[var(--lumeo-paper-600)] sm:text-sm"
             />
           </label>
-          <label className="block text-sm font-semibold text-[#F0EAD6]">
+          <label className="block text-sm font-semibold text-[var(--text-primary)]">
             Route contains
             <input
               type="text"
@@ -180,7 +180,7 @@ export default async function ErrorsPage({
               className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3 text-base text-[var(--lumeo-paper-50)] placeholder:text-[var(--lumeo-paper-600)] sm:text-sm"
             />
           </label>
-          <label className="block text-sm font-semibold text-[#F0EAD6]">
+          <label className="block text-sm font-semibold text-[var(--text-primary)]">
             Status
             <select
               name="status"
@@ -193,7 +193,7 @@ export default async function ErrorsPage({
               ))}
             </select>
           </label>
-          <label className="block text-sm font-semibold text-[#F0EAD6]">
+          <label className="block text-sm font-semibold text-[var(--text-primary)]">
             Severity
             <select
               name="severity"
@@ -206,7 +206,7 @@ export default async function ErrorsPage({
               ))}
             </select>
           </label>
-          <label className="block text-sm font-semibold text-[#F0EAD6]">
+          <label className="block text-sm font-semibold text-[var(--text-primary)]">
             Source
             <select
               name="source"
@@ -219,7 +219,7 @@ export default async function ErrorsPage({
               ))}
             </select>
           </label>
-          <label className="block text-sm font-semibold text-[#F0EAD6]">
+          <label className="block text-sm font-semibold text-[var(--text-primary)]">
             Order
             <select
               name="sort"
@@ -236,7 +236,7 @@ export default async function ErrorsPage({
               Apply filters
             </button>
             {(params.status || params.severity || params.source || params.search || params.route || params.sort) && (
-              <Link href="/admin/errors" className="min-h-11 rounded-xl border border-[#E8DFC8]/12 px-5 text-sm font-semibold leading-[2.75rem] text-[#F0EAD6]/70">
+              <Link href="/admin/errors" className="min-h-11 rounded-xl border border-[var(--border-subtle)] px-5 text-sm font-semibold leading-[2.75rem] text-[var(--text-secondary)]">
                 Clear
               </Link>
             )}
@@ -253,16 +253,16 @@ export default async function ErrorsPage({
             const cells: React.ReactNode[] = [
               <AdminStatusBadge key="severity" tone={severityTone[log.severity]}>{log.severity}</AdminStatusBadge>,
               <details key="message" className="max-w-md">
-                <summary className="cursor-pointer font-semibold text-[#F0EAD6]">{safeMessage}</summary>
+                <summary className="cursor-pointer font-semibold text-[var(--text-primary)]">{safeMessage}</summary>
                 {safeStack && (
-                  <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-[rgba(8,16,29,0.58)] p-3 text-xs leading-5 text-[#F0EAD6]/60">
+                  <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-[rgba(8,16,29,0.58)] p-3 text-xs leading-5 text-[var(--text-muted)]">
                     <code>{safeStack}</code>
                   </pre>
                 )}
-                <p className="mt-2 text-xs leading-5 text-[#F0EAD6]/50">
+                <p className="mt-2 text-xs leading-5 text-[var(--text-muted)]">
                   {log.source} · {log.browser_family ?? "Unknown browser"} · {log.operating_system ?? "Unknown OS"} · {log.device_class ?? "Unknown device"}
                 </p>
-                <p className="mt-1 text-xs leading-5 text-[#F0EAD6]/50">
+                <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">
                   Last build: {log.git_sha?.slice(0, 12) ?? "Unknown"}
                   {log.last_fix_sha ? ` · Fix: ${log.last_fix_sha.slice(0, 12)}` : ""}
                   {log.verified_at ? ` · Verified: ${formatAdminDateTime(log.verified_at)}` : ""}
@@ -320,12 +320,12 @@ export default async function ErrorsPage({
         />
         <div className="mt-4 flex gap-3">
           {page > 1 && (
-            <Link className="rounded-xl border border-[#E8DFC8]/12 px-4 py-2 text-sm font-semibold" href={`/admin/errors${buildQuery({ ...carryParams, page: String(page - 1) })}`}>
+            <Link className="rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-sm font-semibold" href={`/admin/errors${buildQuery({ ...carryParams, page: String(page - 1) })}`}>
               Previous
             </Link>
           )}
           {page * PAGE_SIZE < logs.data.total && (
-            <Link className="rounded-xl border border-[#E8DFC8]/12 px-4 py-2 text-sm font-semibold" href={`/admin/errors${buildQuery({ ...carryParams, page: String(page + 1) })}`}>
+            <Link className="rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-sm font-semibold" href={`/admin/errors${buildQuery({ ...carryParams, page: String(page + 1) })}`}>
               Next
             </Link>
           )}

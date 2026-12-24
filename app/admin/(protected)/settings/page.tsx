@@ -118,7 +118,7 @@ export default async function SettingsPage() {
                   <input type="hidden" name="description" value={description} />
 
                   <div className="flex items-center justify-between gap-3">
-                    <p className="text-sm font-semibold text-[#F0EAD6]">
+                    <p className="text-sm font-semibold text-[var(--text-primary)]">
                       {label}
                     </p>
                     <AdminStatusBadge tone={enabled ? (isMaintenanceMode ? "danger" : "success") : "neutral"}>
@@ -130,14 +130,14 @@ export default async function SettingsPage() {
                     </AdminStatusBadge>
                   </div>
 
-                  <p className="mt-1 text-xs leading-5 text-[#F0EAD6]/48">
+                  <p className="mt-1 text-xs leading-5 text-[var(--text-subtle)]">
                     {description}
                   </p>
                   <p className="mt-2 rounded-xl bg-[rgba(var(--lumeo-paper-rgb),0.035)] px-3 py-2 text-xs leading-5 text-[var(--text-muted)]">
                     Current effect: {settingImpact(key, enabled)}
                   </p>
 
-                  <label className="mt-3 flex min-h-11 items-center gap-3 text-sm font-semibold text-[#F0EAD6]">
+                  <label className="mt-3 flex min-h-11 items-center gap-3 text-sm font-semibold text-[var(--text-primary)]">
                     <input
                       type="checkbox"
                       name="value"
@@ -207,6 +207,41 @@ export default async function SettingsPage() {
             />
           }
         />
+      </AdminSectionCard>
+
+      <AdminSectionCard
+        title="Backup & Restore"
+        description="Admin-managed data only: tool catalog, announcements, SEO overrides and site settings. User documents, passwords and secrets are never included."
+      >
+        <div className="rounded-xl border border-[var(--border-hairline)] bg-[rgba(var(--lumeo-paper-rgb),0.03)] p-4">
+          <p className="text-sm font-semibold text-[var(--text-primary)]">
+            Backup now is live for the owner
+          </p>
+          <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">
+            Downloads one checksummed JSON file of the tool catalog,
+            announcements, SEO overrides and site settings. If any source
+            cannot be read, no partial file is created. Every download is
+            audit-logged.
+          </p>
+          {canEdit ? (
+            <a
+              href="/admin/settings/backup"
+              className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-[var(--text-primary)] px-4 text-sm font-semibold text-[var(--surface-elevated)]"
+            >
+              Backup now
+            </a>
+          ) : (
+            <p className="mt-2 text-xs font-semibold text-[var(--text-muted)]">
+              Owner access is required to download a backup.
+            </p>
+          )}
+          <p className="mt-3 text-xs leading-5 text-[var(--text-muted)]">
+            Stored backup list, daily automatic backup and restore are not
+            enabled yet: they need the storage step (retention 7 daily + 12
+            monthly, restore preview with type-RESTORE confirmation and a
+            safety snapshot first). Nothing here pretends they already work.
+          </p>
+        </div>
       </AdminSectionCard>
     </div>
   );

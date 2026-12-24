@@ -1331,21 +1331,52 @@ a:active {
 }
 
 
-/* Admin Contrast AA (Batch A3): the global --text-subtle (#69665f) measures
- * 2.27-3.18:1 on admin surfaces, below WCAG AA 4.5:1 for the 10-12px admin
- * labels, table headers and placeholders that use it. Inside the protected
- * Control Center only, the two lowest text steps shift up one ivory step
- * (subtle -> ivory-500 #9c9a8e, muted -> ivory-400 #b3b0a2) so hierarchy
- * order is preserved and every admin background clears 4.5:1 (guard:
- * tests/admin-contrast-aa.test.ts). --lumeo-paper-600 is admin-only
- * (placeholders, inbox meta) and joins the same step. Global tokens are
- * unchanged, so public pages and the protected Merge/Split workspaces keep
- * their current rendering; unifying the global token is a separate
- * design-system decision. */
+/* Admin Essential Luxury white console (Admin D, owner direction
+ * 2026-12-23): inside the protected Control Center only, the token scope
+ * becomes a clean white premium surface — white cards, warm paper canvas,
+ * ink text, seal-green and brass accents kept from the Lumeo identity.
+ * Every small-text step clears WCAG AA 4.5:1 on every admin background
+ * (guard: tests/admin-contrast-aa.test.ts, which supersedes the Batch A3
+ * dark-surface values). --lumeo-paper-rgb becomes ink so existing
+ * translucent tints read as soft ink washes on white, and the paper text
+ * steps become ink steps. Global tokens are unchanged, so public pages
+ * and the protected Merge/Split workspaces keep their current rendering. */
 .admin-control-center {
-  --text-subtle: var(--atelier-ivory-500);
-  --text-muted: var(--atelier-ivory-400);
-  --lumeo-paper-600: var(--atelier-ivory-500);
+  --text-primary: #1c1f1a;
+  --text-secondary: #3d4238;
+  --text-muted: #4d5447;
+  --text-subtle: #59614f;
+  --text-accent: #7a5c14;
+  --text-premium: #7a5c14;
+  --text-success: #1e6b4a;
+  --text-warning: #7a5c14;
+  --text-danger: #9e3d34;
+  --text-info: #4d5447;
+  --surface-canvas: linear-gradient(180deg, #f7f6f1 0%, #f2f1ea 100%);
+  --surface-base: #ffffff;
+  --surface-raised: #ffffff;
+  --surface-elevated: #ffffff;
+  --surface-floating: #ffffff;
+  --surface-interactive: #f7f6f1;
+  --surface-input: #ffffff;
+  --surface-selected: rgb(var(--lumeo-seal-rgb) / 0.12);
+  --surface-overlay: rgb(28 31 26 / 0.45);
+  --border-hairline: rgb(28 31 26 / 0.09);
+  --border-subtle: rgb(28 31 26 / 0.14);
+  --border-default: rgb(28 31 26 / 0.2);
+  --border-strong: rgb(28 31 26 / 0.32);
+  --border-premium: rgb(185 146 62 / 0.45);
+  --lumeo-paper-rgb: 28, 31, 26;
+  --lumeo-paper-50: #1c1f1a;
+  --lumeo-paper-100: #2c302a;
+  --lumeo-paper-200: #3d4238;
+  --lumeo-paper-300: #4d5447;
+  --lumeo-paper-400: #59614f;
+  --lumeo-paper-500: #59614f;
+  --lumeo-paper-600: #59614f;
+  --shadow-sm: 0 1px 2px rgb(28 31 26 / 0.05), 0 8px 24px rgb(28 31 26 / 0.05);
+  --shadow-md: 0 2px 4px rgb(28 31 26 / 0.05), 0 18px 48px rgb(28 31 26 / 0.08);
+  --shadow-xl: 0 24px 70px rgb(28 31 26 / 0.16);
 }
 
 /* Protected Control Center form controls use a 16px mobile font floor.

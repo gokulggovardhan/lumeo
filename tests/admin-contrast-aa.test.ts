@@ -2,16 +2,14 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
-// Batch A3 regression guard: admin small text (10-12px) must meet WCAG AA
-// 4.5:1. Parses the real tokens from app/globals.css (global :root plus the
+// Admin white console regression guard (Admin D, supersedes Batch A3 dark
+// values): admin small text (10-12px) must meet WCAG AA 4.5:1. Parses the
+// real tokens from app/globals.css (global :root plus the
 // .admin-control-center scope) and computes relative-luminance contrast
-// against every background admin --text-subtle actually sits on, plus the
-// defensive raised/elevated/floating surfaces. Backgrounds that are
-// translucent overlays are pre-composited over their real backdrop; the
-// canvas cases use the lightest gradient stop (#222421) with the brass
-// radial at peak (top-right, where the dashboard revision box and metric
-// cards sit). If a future admin surface stacks a light overlay on
-// --surface-elevated, add that composite here before shipping it.
+// against every background admin small text actually sits on. Translucent
+// tints are pre-composited over their real backdrop; the canvas case uses
+// the darkest gradient stop (#f2f1ea). If a future admin surface stacks a
+// darker tint under small text, add that composite here before shipping.
 
 const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
 
@@ -58,32 +56,23 @@ function composite(fg: Rgb, alpha: number, bg: Rgb): Rgb {
   return fg.map((c, i) => Math.round(c * alpha + bg[i] * (1 - alpha))) as Rgb;
 }
 
-const paper = hex("#f2efe6");
-const canvasLightest = hex("#222421"); // --surface-canvas lightest gradient stop
-const canvasBrassPeak = composite(hex("#c9a667"), 0.06, canvasLightest);
-const sectionCard = composite([24, 27, 23], 0.72, canvasBrassPeak); // AdminSectionCard
-const sidebar = composite([17, 19, 16], 0.78, canvasBrassPeak);
-const mobilePanel = composite([23, 25, 22], 0.98, canvasBrassPeak);
+const ink = hex("#1c1f1a");
+const canvas = hex("#f2f1ea"); // --surface-canvas darkest gradient stop
+const white = hex("#ffffff");
 
 const adminBackgrounds: Array<[string, Rgb]> = [
-  ["surface-input #212420 (placeholders)", hex("#212420")],
-  ["canvas lightest + brass radial peak (topbar, dashboard note)", canvasBrassPeak],
-  ["revision box paper 2.5% / canvas peak", composite(paper, 0.025, canvasBrassPeak)],
-  ["metric card paper 2.6% / canvas peak", composite(paper, 0.026, canvasBrassPeak)],
-  ["section card / canvas peak (tools, dashboard, live traffic)", sectionCard],
-  ["table header paper 2.8% / section card", composite(paper, 0.028, sectionCard)],
-  ["table row hover paper 2.2% / section card", composite(paper, 0.022, sectionCard)],
-  ["sidebar / canvas peak", sidebar],
-  ["sidebar footer paper 3.5% / sidebar", composite(paper, 0.035, sidebar)],
-  ["sidebar nav hover paper 4% / sidebar (icon)", composite(paper, 0.04, sidebar)],
-  ["mobile panel rgba(23,25,22,0.98)", mobilePanel],
-  ["mobile account box paper 3.5% / panel", composite(paper, 0.035, mobilePanel)],
-  ["surface-raised #292c27 (defensive)", hex("#292c27")],
-  ["surface-elevated #2f322c (defensive)", hex("#2f322c")],
-  ["surface-floating #2e342d (defensive)", hex("#2e342d")],
+  ["surface-input white (placeholders)", white],
+  ["canvas darkest stop (topbar, page)", canvas],
+  ["white card on canvas", white],
+  ["ink tint 2.6% / white (metric card)", composite(ink, 0.026, white)],
+  ["ink tint 4% / white (sidebar footer, hover)", composite(ink, 0.04, white)],
+  ["ink tint 5% / canvas (nav hover)", composite(ink, 0.05, canvas)],
+  ["seal tint 10% / white (active nav)", composite(hex("#5c7f6b"), 0.1, white)],
+  ["seal tint 12% / white (selected inbox row)", composite(hex("#5c7f6b"), 0.12, white)],
+  ["gold tint 10% / white (sign-out hover)", composite(hex("#c9a667"), 0.1, white)],
 ];
 
-for (const token of ["--text-subtle", "--text-muted", "--lumeo-paper-600"]) {
+for (const token of ["--text-subtle", "--text-muted", "--lumeo-paper-600", "--text-accent", "--text-success", "--text-danger"]) {
   test(`admin ${token} meets WCAG AA 4.5:1 on every admin background`, () => {
     const fg = hex(resolve(token, true));
     for (const [name, bg] of adminBackgrounds) {
@@ -98,7 +87,7 @@ test("admin text hierarchy stays ordered primary > secondary > muted > subtle", 
     (token) => luminance(hex(resolve(token, true))),
   );
   for (let i = 1; i < levels.length; i += 1) {
-    assert.ok(levels[i - 1] > levels[i], `hierarchy inverted at step ${i}`);
+    assert.ok(levels[i - 1] < levels[i], `hierarchy inverted at step ${i}`);
   }
 });
 

@@ -56,7 +56,7 @@ export function AdminSignOutButton() {
       type="button"
       disabled={pending}
       onClick={() => void signOut()}
-      className="inline-flex min-h-11 touch-manipulation items-center justify-center rounded-full border border-[#E8DFC8]/12 px-4 text-sm font-semibold text-[#F0EAD6]/72 transition hover:border-[#CBA052]/35 hover:bg-[#CBA052]/10 hover:text-[#F0EAD6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#CBA052]/45 disabled:cursor-wait disabled:opacity-45"
+      className="inline-flex min-h-11 touch-manipulation items-center justify-center rounded-full border border-[var(--border-subtle)] px-4 text-sm font-semibold text-[var(--text-secondary)] transition hover:border-[var(--border-premium)] hover:bg-[rgba(var(--lumeo-gold-rgb),0.1)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#CBA052]/45 disabled:cursor-wait disabled:opacity-45"
     >
       {pending ? "Signing out..." : "Sign out"}
     </button>

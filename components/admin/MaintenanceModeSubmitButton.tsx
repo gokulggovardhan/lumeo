@@ -51,7 +51,7 @@ export function MaintenanceModeSubmitButton({
         <p id="maintenance-confirm-title" className="text-sm font-bold text-[var(--text-danger)]">
           Enable Maintenance mode?
         </p>
-        <p id="maintenance-confirm-description" className="mt-2 text-sm leading-6 text-[#F0EAD6]/68">
+        <p id="maintenance-confirm-description" className="mt-2 text-sm leading-6 text-[var(--text-muted)]">
           Public Lumeo routes will show the maintenance experience until an owner disables this setting. Admin access remains available.
         </p>
         <div className="mt-4 flex flex-wrap gap-3">

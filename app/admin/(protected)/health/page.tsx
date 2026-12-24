@@ -92,6 +92,48 @@ export default async function HealthPage() {
         </AdminSectionCard>
       ))}
 
+      <AdminSectionCard
+        title="Free-tier headroom"
+        description="Checked on page load only. Live Cloudflare, Supabase and GitHub usage is not readable from this console, so no quota figure is shown here — check the provider dashboards."
+      >
+        <div className="flex flex-wrap gap-2">
+          {[
+            { label: "Cloudflare dashboard", href: "https://dash.cloudflare.com/" },
+            { label: "Supabase dashboard", href: "https://supabase.com/dashboard" },
+            { label: "GitHub Actions", href: "https://github.com/gokulggovardhan/lumeo/actions" },
+          ].map((link) => (
+            <a
+              key={link.href}
+              href={link.href}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex min-h-11 items-center rounded-full border border-[var(--border-hairline)] px-4 text-sm font-semibold text-[var(--text-accent)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--text-accent)]"
+            >
+              {link.label} ↗
+            </a>
+          ))}
+        </div>
+
+        <dl className="mt-5 grid gap-4 sm:grid-cols-3">
+          {snapshot.quota.rowCounts.map((row) => (
+            <div key={row.label}>
+              <dt className="aura-text-label text-[var(--text-muted)]">{row.label} stored</dt>
+              <dd className="mt-1 text-sm font-semibold text-[var(--text-primary)]">
+                {row.count === null ? "Unavailable" : row.count.toLocaleString("en-IN")}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-3 text-sm leading-6 text-[var(--text-muted)]">
+          Rows stored are a growth indicator, not quota usage.{" "}
+          {snapshot.quota.latestAuditState === "available" && snapshot.quota.latestAuditAt
+            ? `Latest audit record ${formatAdminDateTime(snapshot.quota.latestAuditAt)}.`
+            : snapshot.quota.latestAuditState === "empty"
+              ? "No audit records yet."
+              : "Latest audit record unavailable."}
+        </p>
+      </AdminSectionCard>
+
       <AdminSectionCard title="Build" description="Version and deployment info for the currently running instance.">
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>

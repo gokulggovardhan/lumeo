@@ -10,7 +10,7 @@ async function signIn(page: Page) {
   await page.getByLabel("Password").fill(adminPassword);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/admin$/);
-  await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
 }
 
 function collectUnexpectedBrowserErrors(page: Page) {
@@ -138,7 +138,8 @@ test.describe("Control Center authentication", () => {
     await exerciseResponsiveNavigation(page);
 
     const { navigation: overviewNavigation } = await openAdminNavigation(page);
-    await overviewNavigation.getByRole("link", { name: "Analytics" }).click();
+    // Admin D six-section nav: Insights opens Analytics directly.
+    await overviewNavigation.getByRole("link", { name: "Insights" }).click();
     await expect(page).toHaveURL(/\/admin\/analytics/);
     await expect(
       page.getByRole("heading", { name: "Verified traffic analytics", exact: true }),
@@ -205,7 +206,11 @@ test.describe("Control Center authentication", () => {
     expect(inboxReload?.headers()["cache-control"]).toContain("no-store");
 
     const { navigation: inboxNavigation } = await openAdminNavigation(page);
-    await inboxNavigation.getByRole("link", { name: "Errors" }).click();
+    // Admin D six-section nav: System opens Health, then Errors expands.
+    await inboxNavigation.getByRole("link", { name: "System" }).click();
+    await expect(page).toHaveURL(/\/admin\/health/);
+    const { navigation: systemNavigation } = await openAdminNavigation(page);
+    await systemNavigation.getByRole("link", { name: "Errors" }).click();
     await expect(page).toHaveURL(/\/admin\/errors/);
     await expect(page.getByRole("heading", { name: "Errors" })).toBeVisible();
     const firstError = page.locator("details").first();
