@@ -2,6 +2,7 @@
 
 import { requireAdmin } from "@/lib/admin/auth";
 import { writeAuditLog } from "@/lib/admin/audit";
+import { auditedActionState } from "@/lib/admin/form-action";
 import { canManageInbox } from "@/lib/admin/permissions";
 import { canViewInbox } from "@/lib/admin/permissions";
 import { createClient } from "@/lib/supabase/server";
@@ -48,7 +49,7 @@ export async function deleteFeedbackQuery(id: string) {
 
   if (error || !deleted) return { ok: false as const, message: "Message could not be deleted." };
 
-  await writeAuditLog({
+  const audit = await writeAuditLog({
     action: "feedback_query.delete",
     entityType: "feedback_query",
     entityId: id,
@@ -59,5 +60,5 @@ export async function deleteFeedbackQuery(id: string) {
   revalidatePath("/admin");
   revalidatePath("/admin/inbox");
 
-  return { ok: true as const, message: "Message deleted." };
+  return auditedActionState("Message deleted.", audit.ok);
 }
