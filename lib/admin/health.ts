@@ -22,10 +22,23 @@ export type BuildInfo = {
   deploymentUrl: string | null;
 };
 
+export type StoredRowCount = {
+  label: string;
+  // Null means the count could not be read. It is never shown as zero.
+  count: number | null;
+};
+
+export type QuotaVisibility = {
+  rowCounts: StoredRowCount[];
+  latestAuditAt: string | null;
+  latestAuditState: "available" | "empty" | "unavailable";
+};
+
 export type HealthSnapshot = {
   checks: HealthCheck[];
   overallStatus: HealthCheckStatus;
   buildInfo: BuildInfo;
+  quota: QuotaVisibility;
   generatedAt: string;
 };
 
@@ -71,7 +84,7 @@ async function checkProtectedStore(
   supabase: ServerSupabaseClient,
   input: {
     name: string;
-    table: "error_logs" | "feedback_queries";
+    table: "error_logs" | "feedback_queries" | "audit_logs";
     detail: string;
     href: string;
   },
@@ -168,6 +181,48 @@ async function checkMaintenanceState(supabase: ServerSupabaseClient): Promise<He
   };
 }
 
+// Honest free-tier visibility, read once per Health page load only.
+// Live Cloudflare KV/Workers, Supabase and GitHub usage cannot be read
+// from this console without a new provider credential, so no quota
+// figure is derived here. Stored row counts are a growth indicator
+// only, never a quota or headroom percentage. analytics_events is
+// deliberately excluded: admins have no direct select grant on it
+// (aggregates are RPC-only), so a direct count would not be real.
+async function getQuotaVisibility(supabase: ServerSupabaseClient): Promise<QuotaVisibility> {
+  const countTables = [
+    { label: "Audit records", table: "audit_logs" },
+    { label: "Error records", table: "error_logs" },
+    { label: "Inbox messages", table: "feedback_queries" },
+  ] as const;
+  const [counts, latestAudit] = await Promise.all([
+    Promise.all(
+      countTables.map(async ({ label, table }): Promise<StoredRowCount> => {
+        const { count, error } = await supabase
+          .from(table)
+          .select("id", { count: "exact", head: true });
+        return { label, count: error ? null : count };
+      }),
+    ),
+    supabase
+      .from("audit_logs")
+      .select("created_at")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+
+  const latestAuditAt =
+    !latestAudit.error && typeof latestAudit.data?.created_at === "string"
+      ? latestAudit.data.created_at
+      : null;
+
+  return {
+    rowCounts: counts,
+    latestAuditAt,
+    latestAuditState: latestAudit.error ? "unavailable" : latestAuditAt ? "available" : "empty",
+  };
+}
+
 function getBuildInfo(): BuildInfo {
   return {
     appVersion: process.env.npm_package_version ?? "0.1.0",
@@ -199,7 +254,7 @@ function checkRuntime(buildInfo: BuildInfo): HealthCheck {
 export async function getHealthSnapshot(context?: { adminRole?: string }): Promise<HealthSnapshot> {
   const supabase = await createClient();
   const buildInfo = getBuildInfo();
-  const [database, analytics, errors, inbox, maintenance] = await Promise.all([
+  const [database, analytics, errors, inbox, audit, maintenance, quota] = await Promise.all([
     checkSupabaseDatabase(supabase),
     checkAnalytics(supabase),
     checkProtectedStore(supabase, {
@@ -214,7 +269,14 @@ export async function getHealthSnapshot(context?: { adminRole?: string }): Promi
       detail: "The protected Inbox reader is available",
       href: "/admin/inbox",
     }),
+    checkProtectedStore(supabase, {
+      name: "Audit log",
+      table: "audit_logs",
+      detail: "The protected audit log reader is available",
+      href: "/admin/audit",
+    }),
     checkMaintenanceState(supabase),
+    getQuotaVisibility(supabase),
   ]);
   const checks: HealthCheck[] = [
     {
@@ -232,6 +294,7 @@ export async function getHealthSnapshot(context?: { adminRole?: string }): Promi
     analytics,
     errors,
     inbox,
+    audit,
     checkRuntime(buildInfo),
   ];
 
@@ -239,6 +302,7 @@ export async function getHealthSnapshot(context?: { adminRole?: string }): Promi
     checks,
     overallStatus: summarizeHealthStatus(checks),
     buildInfo,
+    quota,
     generatedAt: new Date().toISOString(),
   };
 }
