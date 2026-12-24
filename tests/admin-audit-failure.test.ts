@@ -117,3 +117,35 @@ test("success-path messages are unchanged", () => {
     }
   }
 });
+
+test("thrown audit exception is caught and returns ok:false, never propagates", () => {
+  // Source contract (writeAuditLog imports server-only/Supabase, so it
+  // cannot be imported behaviourally here): client creation and the RPC
+  // call must sit inside try, and the catch must capture + return
+  // ok:false exactly like the returned-error branch — otherwise a throw
+  // escapes as a generic "try again" after the mutation is already live
+  // and skips the caller's revalidation.
+  const source = read("lib/admin/audit.ts");
+  const tryIndex = source.indexOf("try {");
+  const clientIndex = source.indexOf("await createClient()");
+  const rpcIndex = source.indexOf('supabase.rpc("write_audit_log"');
+  const catchIndex = source.indexOf("} catch {");
+  assert.ok(tryIndex !== -1 && tryIndex < clientIndex, "try must wrap createClient");
+  assert.ok(clientIndex < rpcIndex && rpcIndex < catchIndex, "try must wrap the RPC call");
+  assert.doesNotMatch(source, /^\s*throw\b/m, "writeAuditLog must never throw to callers");
+
+  const catchBlock = source.slice(catchIndex);
+  assert.match(catchBlock, /captureServerError\(/);
+  assert.match(catchBlock, /severity: "high"/);
+  assert.match(catchBlock, /return \{ ok: false as const \};/);
+  // Fixed bounded message only: action/entity type, never the raw thrown
+  // value (could carry content/PII) and never audit payload fields.
+  const capture = catchBlock.slice(catchBlock.indexOf("captureServerError("));
+  const captureCall = capture.slice(0, capture.indexOf("});") + 3);
+  assert.match(captureCall, /action\.slice\(0, 120\)/);
+  assert.match(captureCall, /entityType\.slice\(0, 80\)/);
+  assert.doesNotMatch(captureCall, /summary|changes|entityId|error/);
+  // Both failure branches capture: returned error and thrown exception.
+  assert.equal(source.match(/captureServerError\(/g)?.length, 2);
+  assert.equal(source.match(/return \{ ok: false as const \};/g)?.length, 2);
+});
