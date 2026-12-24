@@ -116,39 +116,42 @@ jobs:
           set -euo pipefail
           base_url="https://lumeo.in"
 
+          # Admin lives on admin.lumeo.in (owner-approved 2026-12-23):
+          # apex/www /admin* permanently redirects (308) to the same path
+          # on the admin host. Assert each hop exactly; never follow.
+          admin_base_url="https://admin.lumeo.in"
+
           admin_headers="$(curl --silent --show-error --dump-header - --output /dev/null --max-time 30 "$base_url/admin")"
           admin_status="$(printf "%s" "$admin_headers" | awk '/^HTTP\// { code=$2 } END { print code }')"
           admin_location="$(printf "%s" "$admin_headers" | awk -F': ' 'tolower($1) == "location" { value=$2 } END { gsub("\r", "", value); print value }')"
 
-          case "$admin_status" in
-            302|303|307|308) ;;
-            *)
-              echo "FAIL unauthenticated /admin returned HTTP $admin_status"
-              exit 1
-              ;;
-          esac
+          if [ "$admin_status" != "308" ] || [ "$admin_location" != "https://admin.lumeo.in/admin" ]; then
+            echo "FAIL apex /admin was HTTP $admin_status location '${admin_location:-missing}', expected 308 to https://admin.lumeo.in/admin"
+            exit 1
+          fi
 
-          case "$admin_location" in
-            *"/admin/login"*) ;;
-            *)
-              echo "FAIL unauthenticated /admin redirect location was '${admin_location:-missing}'"
-              exit 1
-              ;;
-          esac
+          apex_login_headers="$(curl --silent --show-error --dump-header - --output /dev/null --max-time 30 "$base_url/admin/login")"
+          apex_login_status="$(printf "%s" "$apex_login_headers" | awk '/^HTTP\// { code=$2 } END { print code }')"
+          apex_login_location="$(printf "%s" "$apex_login_headers" | awk -F': ' 'tolower($1) == "location" { value=$2 } END { gsub("\r", "", value); print value }')"
 
-          login_headers="$(curl --silent --show-error --dump-header - --output /dev/null --max-time 30 "$base_url/admin/login")"
+          if [ "$apex_login_status" != "308" ] || [ "$apex_login_location" != "https://admin.lumeo.in/admin/login" ]; then
+            echo "FAIL apex /admin/login was HTTP $apex_login_status location '${apex_login_location:-missing}', expected 308 to https://admin.lumeo.in/admin/login"
+            exit 1
+          fi
+
+          login_headers="$(curl --silent --show-error --dump-header - --output /dev/null --max-time 30 "$admin_base_url/admin/login")"
           login_status="$(printf "%s" "$login_headers" | awk '/^HTTP\// { code=$2 } END { print code }')"
           login_cache="$(printf "%s" "$login_headers" | awk -F': ' 'tolower($1) == "cache-control" { value=tolower($2) } END { gsub("\r", "", value); print value }')"
 
           if [ "$login_status" != "200" ]; then
-            echo "FAIL /admin/login returned HTTP $login_status"
+            echo "FAIL admin /admin/login returned HTTP $login_status"
             exit 1
           fi
 
           case "$login_cache" in
             *private*no-store*|*no-store*private*) ;;
             *)
-              echo "FAIL /admin/login cache-control was '${login_cache:-missing}'"
+              echo "FAIL admin /admin/login cache-control was '${login_cache:-missing}'"
               exit 1
               ;;
           esac

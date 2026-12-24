@@ -152,14 +152,21 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # Admin lives on admin.lumeo.in: apex /admin* 308s to the same
+          # path on the admin host; login itself is served there only.
           headers="$(curl --silent --show-error --head --max-time 30 https://lumeo.in/admin)"
           status="$(printf '%s' "$headers" | awk '/^HTTP\// { code=$2 } END { print code }')"
           location="$(printf '%s' "$headers" | awk -F': ' 'tolower($1)=="location" {gsub("\r","",$2); print $2}' | tail -1)"
-          cache_control="$(printf '%s' "$headers" | awk -F': ' 'tolower($1)=="cache-control" {gsub("\r","",$2); print tolower($2)}' | tail -1)"
-          case "$status" in 301|302|303|307|308) ;; *) echo "FAIL: /admin returned $status"; exit 1;; esac
-          case "$location" in /admin/login*|https://lumeo.in/admin/login*) ;; *) echo "FAIL: /admin redirect target is $location"; exit 1;; esac
-          printf '%s' "$cache_control" | grep -q 'no-store' || { echo "FAIL: /admin missing no-store."; exit 1; }
-          echo "PASS: Admin redirect and no-store policy verified."
+          [ "$status" = "308" ] || { echo "FAIL: apex /admin returned $status, expected 308"; exit 1; }
+          [ "$location" = "https://admin.lumeo.in/admin" ] || { echo "FAIL: apex /admin redirect target is $location"; exit 1; }
+          login_headers="$(curl --silent --show-error --head --max-time 30 https://admin.lumeo.in/admin/login)"
+          login_status="$(printf '%s' "$login_headers" | awk '/^HTTP\// { code=$2 } END { print code }')"
+          cache_control="$(printf '%s' "$login_headers" | awk -F': ' 'tolower($1)=="cache-control" {gsub("\r","",$2); print tolower($2)}' | tail -1)"
+          robots_tag="$(printf '%s' "$login_headers" | awk -F': ' 'tolower($1)=="x-robots-tag" {gsub("\r","",$2); print tolower($2)}' | tail -1)"
+          [ "$login_status" = "200" ] || { echo "FAIL: admin /admin/login returned $login_status"; exit 1; }
+          printf '%s' "$cache_control" | grep -q 'no-store' || { echo "FAIL: admin /admin/login missing no-store."; exit 1; }
+          printf '%s' "$robots_tag" | grep -q 'noindex' || { echo "FAIL: admin /admin/login missing noindex."; exit 1; }
+          echo "PASS: Apex-to-admin redirect, admin login 200, no-store and noindex verified."
 
       - name: Verify current static JavaScript chunk is fetchable
         id: assets
