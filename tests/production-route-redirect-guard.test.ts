@@ -133,6 +133,7 @@ test("no production health or audit workflow follows redirects anywhere", () => 
     "production-health.yml",
     "production-health-pr-validation.yml",
     "cloudflare-production-audit.yml",
+    "workspace-production-certification.yml",
   ]) {
     assert.doesNotMatch(
       readWorkflow(name),
@@ -140,4 +141,66 @@ test("no production health or audit workflow follows redirects anywhere", () => 
       `${name} must not follow redirects`,
     );
   }
+});
+
+test("admin boundary asserts the admin-host truth exactly, never the old apex login", () => {
+  // Owner-approved 2026-12-23: apex/www /admin* 308s to the same path on
+  // admin.lumeo.in, whose root 307s signed-out users to /admin/login and
+  // which alone serves login/session. The pre-subdomain assertions (apex
+  // /admin -> /admin/login, apex /admin/login 200) failed production
+  // health run 51463172077; pin the new hops so they cannot regress.
+  const health = step(
+    readWorkflow("production-health.yml"),
+    "- name: Verify deployed revision and Admin boundary",
+    "- name: Verify production document freshness",
+  );
+  const certification = step(
+    readWorkflow("workspace-production-certification.yml"),
+    "- name: Verify production Admin boundary",
+    "- name: Install deterministic document fidelity tooling",
+  );
+  for (const boundary of [health, certification]) {
+    assert.ok(boundary.includes('"$base_url/admin"'));
+    assert.ok(boundary.includes('"$base_url/admin/login"'));
+    assert.ok(boundary.includes('[ "$admin_status" != "308" ]'));
+    assert.ok(
+      boundary.includes('[ "$admin_location" != "https://admin.lumeo.in/admin" ]'),
+    );
+    assert.ok(boundary.includes('[ "$apex_login_status" != "308" ]'));
+    assert.ok(
+      boundary.includes(
+        '[ "$apex_login_location" != "https://admin.lumeo.in/admin/login" ]',
+      ),
+    );
+    assert.ok(boundary.includes('admin_base_url="https://admin.lumeo.in"'));
+    assert.ok(boundary.includes('"$admin_base_url/admin/login"'));
+    assert.ok(boundary.includes('[ "$login_status" != "200" ]'));
+    assert.match(boundary, /private\*no-store/);
+    // Old apex-login truth must not return in any form.
+    assert.doesNotMatch(boundary, /\*"\/admin\/login"\*/);
+    assert.doesNotMatch(boundary, /302\|303\|307\|308/);
+  }
+  // Health additionally pins the admin root hop, login noindex and the
+  // signed-out session check on the admin host (not the apex).
+  assert.ok(health.includes('"$admin_base_url/"'));
+  assert.ok(health.includes('[ "$root_status" != "307" ]'));
+  assert.ok(health.includes('[ "$root_location" != "/admin/login" ]'));
+  assert.match(health, /x-robots-tag/);
+  assert.match(health, /\*noindex\*/);
+  assert.ok(health.includes('"$admin_base_url/admin/session"'));
+  assert.doesNotMatch(health, /\$base_url\/admin\/session/);
+
+  const audit = step(
+    readWorkflow("cloudflare-production-audit.yml"),
+    "- name: Verify Admin is redirect-protected and non-cacheable",
+    "- name: Verify current static JavaScript chunk is fetchable",
+  );
+  assert.ok(audit.includes('[ "$status" = "308" ]'));
+  assert.ok(audit.includes('[ "$location" = "https://admin.lumeo.in/admin" ]'));
+  assert.ok(audit.includes("https://admin.lumeo.in/admin/login"));
+  assert.ok(audit.includes('[ "$login_status" = "200" ]'));
+  assert.match(audit, /no-store/);
+  assert.match(audit, /noindex/);
+  assert.doesNotMatch(audit, /https:\/\/lumeo\.in\/admin\/login/);
+  assert.doesNotMatch(audit, /301\|302\|303\|307\|308/);
 });
