@@ -39,6 +39,25 @@ export function normalizeAdminActionResult(
   return ADMIN_ACTION_UNEXPECTED_ERROR;
 }
 
+/**
+ * Admin C1: result for a mutation whose audit-log write has completed.
+ * The mutation commits before writeAuditLog runs, so an audit failure
+ * means the change is live but unrecorded — never silent success and
+ * never "save failed". ok:false renders as a persistent error banner;
+ * the admin must not repeat the action (toggle/delete/member-add would
+ * double-apply or mislead). Fail-visible, not atomic (C2 migration).
+ */
+export function auditedActionState(
+  successMessage: string,
+  auditOk: boolean,
+): AdminActionState {
+  if (auditOk) return { ok: true, message: successMessage };
+  return {
+    ok: false,
+    message: `${successMessage} Audit log could not be recorded — the change is live but unrecorded. Check Audit Log; do not repeat the action.`,
+  };
+}
+
 /** One visible line per save: "✓ Announcement saved." / "Error: …". */
 export function formatAdminFeedback(state: AdminActionState): string {
   const message = state.message.trim();

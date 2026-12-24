@@ -3,13 +3,13 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { requireAdmin } from "@/lib/admin/auth";
 import { writeAuditLog } from "@/lib/admin/audit";
+import { auditedActionState } from "@/lib/admin/form-action";
 import { canManageSeo } from "@/lib/admin/permissions";
 import { createClient } from "@/lib/supabase/server";
 import {
   errorState,
   formBoolean,
   formString,
-  successState,
   validateRoute,
   validateSeoDescription,
   validateSeoTitle,
@@ -49,7 +49,7 @@ export async function saveSeoSetting(formData: FormData) {
 
   if (error) return errorState("SEO record could not be saved.");
 
-  await writeAuditLog({
+  const audit = await writeAuditLog({
     action: "seo.update",
     entityType: "seo_setting",
     entityId: route,
@@ -60,7 +60,7 @@ export async function saveSeoSetting(formData: FormData) {
   // Public SEO overrides are unstable_cache entries (24-hour revalidate for
   // the KV puts budget); updateTag makes this save visible instantly.
   updateTag("public-seo-setting");
-  return successState("SEO record saved.");
+  return auditedActionState("SEO record saved.", audit.ok);
 }
 
 export async function deleteSeoSetting(formData: FormData) {
@@ -75,7 +75,7 @@ export async function deleteSeoSetting(formData: FormData) {
 
   if (error) return errorState("SEO record could not be deleted.");
 
-  await writeAuditLog({
+  const audit = await writeAuditLog({
     action: "seo.delete",
     entityType: "seo_setting",
     entityId: route,
@@ -84,5 +84,5 @@ export async function deleteSeoSetting(formData: FormData) {
   });
   revalidatePath("/admin/seo");
   updateTag("public-seo-setting");
-  return successState("SEO record deleted.");
+  return auditedActionState("SEO record deleted.", audit.ok);
 }

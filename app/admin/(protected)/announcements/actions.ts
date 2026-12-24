@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/admin/auth";
 import { writeAuditLog } from "@/lib/admin/audit";
+import { auditedActionState } from "@/lib/admin/form-action";
 import { canManageAnnouncements } from "@/lib/admin/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { istInputValueToUtcIso } from "@/lib/admin/timezone";
@@ -10,7 +11,6 @@ import {
   errorState,
   formBoolean,
   formString,
-  successState,
   validateAnnouncementSchedule,
   validateLinkUrl,
 } from "@/lib/admin/validation";
@@ -64,7 +64,7 @@ export async function saveAnnouncement(formData: FormData) {
 
   if (error) return errorState("Announcement could not be saved.");
 
-  await writeAuditLog({
+  const audit = await writeAuditLog({
     action: id ? "announcement.update" : "announcement.create",
     entityType: "announcement",
     entityId: id || title,
@@ -72,7 +72,7 @@ export async function saveAnnouncement(formData: FormData) {
     changes: { tone, is_active: isActive },
   });
   revalidatePath("/admin/announcements");
-  return successState("Announcement saved.");
+  return auditedActionState("Announcement saved.", audit.ok);
 }
 
 export async function deleteAnnouncement(formData: FormData) {
@@ -87,7 +87,7 @@ export async function deleteAnnouncement(formData: FormData) {
 
   if (error) return errorState("Announcement could not be deleted.");
 
-  await writeAuditLog({
+  const audit = await writeAuditLog({
     action: "announcement.delete",
     entityType: "announcement",
     entityId: id,
@@ -95,7 +95,7 @@ export async function deleteAnnouncement(formData: FormData) {
     changes: { id },
   });
   revalidatePath("/admin/announcements");
-  return successState("Announcement deleted.");
+  return auditedActionState("Announcement deleted.", audit.ok);
 }
 
 export async function toggleAnnouncement(formData: FormData) {
@@ -114,7 +114,7 @@ export async function toggleAnnouncement(formData: FormData) {
 
   if (error) return errorState("Announcement could not be updated.");
 
-  await writeAuditLog({
+  const audit = await writeAuditLog({
     action: "announcement.toggle",
     entityType: "announcement",
     entityId: id,
@@ -122,5 +122,5 @@ export async function toggleAnnouncement(formData: FormData) {
     changes: { is_active: isActive },
   });
   revalidatePath("/admin/announcements");
-  return successState("Announcement updated.");
+  return auditedActionState("Announcement updated.", audit.ok);
 }

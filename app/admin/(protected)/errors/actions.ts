@@ -3,9 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/admin/auth";
 import { writeAuditLog } from "@/lib/admin/audit";
+import { auditedActionState } from "@/lib/admin/form-action";
 import { canManageErrors } from "@/lib/admin/permissions";
 import { createClient } from "@/lib/supabase/server";
-import { errorState, formString, successState } from "@/lib/admin/validation";
+import { errorState, formString } from "@/lib/admin/validation";
 import type { ErrorStatus } from "@/lib/supabase/database.types";
 
 const ERROR_VERIFICATION_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -26,13 +27,14 @@ async function auditStatus(
   status: ErrorStatus,
   summary: string,
 ) {
-  await writeAuditLog({
+  const audit = await writeAuditLog({
     action: `error_log.${status}`,
     entityType: "error_log",
     entityId: id,
     summary,
   });
   revalidatePath("/admin/errors");
+  return audit.ok;
 }
 
 export async function acknowledgeErrorLog(formData: FormData) {
@@ -50,12 +52,12 @@ export async function acknowledgeErrorLog(formData: FormData) {
 
   if (error || !updated) return errorState("Only an open error can be acknowledged.");
 
-  await auditStatus(
+  const auditOk = await auditStatus(
     target.id,
     "acknowledged",
     `Acknowledged error log #${target.id}; no fix is claimed yet.`,
   );
-  return successState("Acknowledged.");
+  return auditedActionState("Acknowledged.", auditOk);
 }
 
 export async function markErrorFixDeployed(formData: FormData) {
@@ -90,12 +92,12 @@ export async function markErrorFixDeployed(formData: FormData) {
     return errorState("Only an open or acknowledged error can enter fix verification.");
   }
 
-  await auditStatus(
+  const auditOk = await auditStatus(
     target.id,
     "fixed_pending_verification",
     `Recorded deployed fix ${deployedSha.slice(0, 12)} for error log #${target.id}; awaiting a 24-hour recurrence-free verification window.`,
   );
-  return successState("Fix recorded; verification window started.");
+  return auditedActionState("Fix recorded; verification window started.", auditOk);
 }
 
 export async function resolveErrorLog(formData: FormData) {
@@ -142,12 +144,12 @@ export async function resolveErrorLog(formData: FormData) {
 
   if (error || !updated) return errorState("Error log could not be resolved.");
 
-  await auditStatus(
+  const auditOk = await auditStatus(
     target.id,
     "resolved",
     `Resolved error log #${target.id} after its 24-hour recurrence-free verification window.`,
   );
-  return successState("Resolved after verification.");
+  return auditedActionState("Resolved after verification.", auditOk);
 }
 
 export async function ignoreErrorLog(formData: FormData) {
@@ -164,12 +166,12 @@ export async function ignoreErrorLog(formData: FormData) {
 
   if (error || !updated) return errorState("Error log could not be ignored.");
 
-  await auditStatus(
+  const auditOk = await auditStatus(
     target.id,
     "ignored",
     `Ignored error log #${target.id}; future occurrences remain counted for audit history.`,
   );
-  return successState("Ignored.");
+  return auditedActionState("Ignored.", auditOk);
 }
 
 export async function reopenErrorLog(formData: FormData) {
@@ -192,10 +194,10 @@ export async function reopenErrorLog(formData: FormData) {
 
   if (error || !updated) return errorState("Error log could not be reopened.");
 
-  await auditStatus(
+  const auditOk = await auditStatus(
     target.id,
     "open",
     `Reopened error log #${target.id} for investigation.`,
   );
-  return successState("Reopened.");
+  return auditedActionState("Reopened.", auditOk);
 }

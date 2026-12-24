@@ -3,11 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/admin/auth";
 import { writeAuditLog } from "@/lib/admin/audit";
+import { auditedActionState } from "@/lib/admin/form-action";
 import { canManageMembers } from "@/lib/admin/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { captureServerError } from "@/lib/errors/server";
 import { getAdminMembers } from "@/lib/admin/data";
-import { errorState, formBoolean, formString, successState } from "@/lib/admin/validation";
+import { errorState, formBoolean, formString } from "@/lib/admin/validation";
 
 const allowedRoles = new Set(["owner", "admin", "analyst"]);
 
@@ -42,7 +43,7 @@ export async function addAdminMember(formData: FormData) {
     return errorState("Could not add that administrator.");
   }
 
-  await writeAuditLog({
+  const audit = await writeAuditLog({
     action: "admin_member.add",
     entityType: "admin_member",
     entityId: typeof data === "object" && data && "user_id" in data ? String((data as { user_id: unknown }).user_id) : email,
@@ -50,7 +51,7 @@ export async function addAdminMember(formData: FormData) {
     changes: { email, role },
   });
   revalidatePath("/admin/members");
-  return successState(`${email} added as ${role}.`);
+  return auditedActionState(`${email} added as ${role}.`, audit.ok);
 }
 
 export async function updateAdminMember(formData: FormData) {
@@ -81,7 +82,7 @@ export async function updateAdminMember(formData: FormData) {
     return errorState("Could not update that administrator.");
   }
 
-  await writeAuditLog({
+  const audit = await writeAuditLog({
     action: "admin_member.update",
     entityType: "admin_member",
     entityId: userId,
@@ -89,5 +90,5 @@ export async function updateAdminMember(formData: FormData) {
     changes: { role, is_active: isActive },
   });
   revalidatePath("/admin/members");
-  return successState("Administrator updated.");
+  return auditedActionState("Administrator updated.", audit.ok);
 }
