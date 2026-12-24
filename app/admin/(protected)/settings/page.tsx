@@ -215,14 +215,31 @@ export default async function SettingsPage() {
       >
         <div className="rounded-xl border border-[var(--border-hairline)] bg-[rgba(var(--lumeo-paper-rgb),0.03)] p-4">
           <p className="text-sm font-semibold text-[var(--text-primary)]">
-            Status: not enabled yet
+            Backup now is live for the owner
           </p>
           <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">
-            No backup has been taken from this console, so there is nothing
-            to download or restore yet. When enabled: Backup now, daily
-            automatic backup, retention 7 daily + 12 monthly, checksum on
-            every file, restore preview with type-RESTORE confirmation and
-            a safety snapshot first, every action audit-logged.
+            Downloads one checksummed JSON file of the tool catalog,
+            announcements, SEO overrides and site settings. If any source
+            cannot be read, no partial file is created. Every download is
+            audit-logged.
+          </p>
+          {canEdit ? (
+            <a
+              href="/admin/settings/backup"
+              className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-[var(--text-primary)] px-4 text-sm font-semibold text-[var(--surface-elevated)]"
+            >
+              Backup now
+            </a>
+          ) : (
+            <p className="mt-2 text-xs font-semibold text-[var(--text-muted)]">
+              Owner access is required to download a backup.
+            </p>
+          )}
+          <p className="mt-3 text-xs leading-5 text-[var(--text-muted)]">
+            Stored backup list, daily automatic backup and restore are not
+            enabled yet: they need the storage step (retention 7 daily + 12
+            monthly, restore preview with type-RESTORE confirmation and a
+            safety snapshot first). Nothing here pretends they already work.
           </p>
         </div>
       </AdminSectionCard>
