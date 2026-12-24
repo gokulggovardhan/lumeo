@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
+import { captureServerError } from "@/lib/errors/server";
 import type { Json } from "@/lib/supabase/database.types";
 
 export async function writeAuditLog({
@@ -27,6 +28,16 @@ export async function writeAuditLog({
   });
 
   if (error) {
+    // Admin C1: an audit failure must be alert-visible (Errors page +
+    // Overview attention), not silent. Action/entity type only — never
+    // summary, changes, or entity id (PII/content stay out of the inbox).
+    void captureServerError({
+      message: `Admin audit log write failed for ${action.slice(0, 120)}/${entityType.slice(0, 80)}`,
+      route: "/admin/audit",
+      component: "writeAuditLog",
+      source: "server_action",
+      severity: "high",
+    });
     return { ok: false as const };
   }
 
