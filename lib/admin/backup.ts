@@ -51,6 +51,11 @@ export async function verifyAdminBackup(payload: unknown): Promise<boolean> {
   // Exact scope: no extra table may ride along in a restore candidate.
   if (Object.keys(data).sort().join(",") !== [...BACKUP_TABLES].sort().join(",")) return false;
   for (const table of BACKUP_TABLES) if (!Array.isArray(data[table])) return false;
+  const counts = p.counts as Record<string, unknown> | undefined;
+  if (!counts || typeof counts !== "object") return false;
+  for (const table of BACKUP_TABLES) {
+    if (counts[table] !== (data[table] as unknown[]).length) return false;
+  }
   return (await sha256Hex(canonicalJson(data))) === p.checksumSha256;
 }
 
