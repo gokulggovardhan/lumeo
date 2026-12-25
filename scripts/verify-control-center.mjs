@@ -349,7 +349,7 @@ try {
   assert(heicPage.includes('withSeoOverride("/heic-to-jpeg"'), "HEIC metadata must consume live Admin SEO overrides.");
 
   const packageJson = JSON.parse(read("package.json"));
-  assert(packageJson.dependencies.next === "^16.4.5", "Next.js version changed unexpectedly.");
+  assert(packageJson.dependencies.next === "^16.5.3", "Next.js version changed unexpectedly.");
   assert(packageJson.dependencies.react === "^19.2.8", "React version changed unexpectedly.");
   assert(packageJson.dependencies["react-dom"] === "^19.2.8", "React DOM version changed unexpectedly.");
   assert(!("firebase-admin" in packageJson.dependencies), "firebase-admin is dead code (zero imports) and must not be re-added without a real consumer.");
