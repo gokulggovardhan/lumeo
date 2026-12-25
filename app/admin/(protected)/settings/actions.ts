@@ -5,6 +5,11 @@ import { requireAdmin } from "@/lib/admin/auth";
 import { writeAuditLog } from "@/lib/admin/audit";
 import { auditedActionState } from "@/lib/admin/form-action";
 import { canManageSettings } from "@/lib/admin/permissions";
+import {
+  BACKUP_PREVIEW_MAX_BYTES,
+  BACKUP_TABLES,
+  summarizeBackupPreview,
+} from "@/lib/admin/backup";
 import { createClient } from "@/lib/supabase/server";
 import {
   errorState,
@@ -108,4 +113,65 @@ export async function updateSiteSetting(formData: FormData) {
   // so the next public request reflects the new value without a page cache
   // invalidation step.
   return auditedActionState("Setting saved.", audit.ok);
+}
+
+// Restore-preview (verify-only): owner uploads a Backup now JSON file; it
+// is parsed and verified (exact 5 tables, counts, SHA-256) and summarized.
+// Nothing is restored or changed — no table writes happen here. Stored
+// backups and restore remain disabled until the storage step.
+export async function previewBackupFile(formData: FormData) {
+  const admin = await requireAdmin();
+  if (!canManageSettings(admin.role)) {
+    return errorState("Only owners can preview a backup file.");
+  }
+
+  const file = formData.get("backup_file");
+  if (!(file instanceof File) || file.size === 0) {
+    return errorState("Choose a Backup now JSON file to preview.");
+  }
+  if (file.size > BACKUP_PREVIEW_MAX_BYTES) {
+    return errorState(
+      "That file is larger than the 5 MB preview limit. Nothing was changed.",
+    );
+  }
+
+  const preview = await summarizeBackupPreview(await file.text(), file.size);
+
+  // Audit every preview attempt (result only — never file name or content).
+  // Like Backup now download, a successful preview is audit-gated: if the
+  // audit log cannot be recorded, the preview is not shown.
+  const audit = await writeAuditLog({
+    action: "backup_preview",
+    entityType: "admin_backup",
+    entityId: preview.ok ? preview.createdAt : null,
+    summary: preview.ok
+      ? `Owner previewed admin backup file (${preview.totalRows} rows, checksum ${preview.checksumPrefix}). Preview only; nothing restored or changed.`
+      : `Owner backup file preview rejected (${preview.reason}). Nothing restored or changed.`,
+    changes: preview.ok
+      ? {
+          ok: true,
+          totalRows: preview.totalRows,
+          checksumPrefix: preview.checksumPrefix,
+        }
+      : { ok: false, reason: preview.reason },
+  });
+
+  if (!preview.ok) {
+    return errorState(
+      `That file is not a valid Lumeo admin backup (${preview.reason}). Nothing was restored or changed.`,
+    );
+  }
+  if (!audit.ok) {
+    return errorState(
+      "Preview blocked: the audit log could not be recorded, so the preview was not shown. Nothing was restored or changed.",
+    );
+  }
+
+  const counts = BACKUP_TABLES.map(
+    (table) => `${table} ${preview.counts[table]}`,
+  ).join(", ");
+  return {
+    ok: true,
+    message: `Preview only — nothing was restored or changed. Backup created ${preview.createdAt}. Rows: ${counts} (total ${preview.totalRows}). SHA-256 ${preview.checksumPrefix}… verified.`,
+  };
 }
