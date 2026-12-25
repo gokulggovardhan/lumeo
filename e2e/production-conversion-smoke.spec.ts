@@ -145,6 +145,25 @@ const PUBLIC_RPC_NAVIGATION_ABORT_PATHS = new Set([
 ]);
 
 
+function isRecoveredStaticAssetAbort(
+  failure: FailedRequest,
+  successfulResponseUrls: Set<string>,
+): boolean {
+  // A same-origin static asset request can be aborted by navigation or
+  // download handling and then fetched successfully. Only that recovered
+  // case is ignored; an asset that never loads remains fatal.
+  if (failure.method !== "GET" || failure.errorText !== "net::ERR_ABORTED") {
+    return false;
+  }
+  const url = new URL(failure.url);
+  return (
+    url.origin === "https://lumeo.in" &&
+    (url.pathname.startsWith("/_next/static/") ||
+      url.pathname.startsWith("/brand/")) &&
+    successfulResponseUrls.has(failure.url)
+  );
+}
+
 function isExpectedAnalyticsNavigationAbort(failure: FailedRequest): boolean {
   if (failure.method !== "POST") return false;
   const url = new URL(failure.url);
@@ -204,6 +223,7 @@ function expectCleanRuntime(watch: RuntimeWatch) {
         failure,
         watch.successfulResponseUrls,
       ) &&
+      !isRecoveredStaticAssetAbort(failure, watch.successfulResponseUrls) &&
       !isExpectedPublicRpcNavigationAbort(failure) &&
       !isExpectedAnalyticsNavigationAbort(failure) &&
       !isExpectedWorkspaceRscNavigationAbort(failure),
@@ -661,7 +681,9 @@ test("production Word to PDF converts locally and downloaded PDF opens", async (
   await convertButton.click();
 
   const ready = page.getByText("PDF ready");
-  const failure = page.getByRole("alert");
+  // The framework route announcer is an always-present empty role=alert;
+  // only a non-empty alert is a real conversion failure.
+  const failure = page.getByRole("alert").filter({ hasText: /\S/ });
   await Promise.race([
     ready.waitFor({ state: "visible", timeout: 420_000 }),
     failure.waitFor({ state: "visible", timeout: 420_000 }).then(async () => {
@@ -709,7 +731,9 @@ test("production Word to PDF preserves professional formatting against native re
   // The native Office WASM binary can crash and show a recoverable error.
   // Do not misdiagnose that as a seven-minute "slow PDF" success wait.
   const ready = page.getByText("PDF ready");
-  const failure = page.getByRole("alert");
+  // The framework route announcer is an always-present empty role=alert;
+  // only a non-empty alert is a real conversion failure.
+  const failure = page.getByRole("alert").filter({ hasText: /\S/ });
   const outcome = await Promise.race([
     ready.waitFor({ state: "visible", timeout: 330_000 }).then(() => "ready" as const),
     failure.waitFor({ state: "visible", timeout: 330_000 }).then(() => "error" as const),
@@ -806,7 +830,9 @@ test("production PDF to Word reconstructs locally and downloaded DOCX opens", as
 
   await page.getByRole("button", { name: "Convert to Word" }).click();
   const ready = page.getByText("Word document ready");
-  const failure = page.getByRole("alert");
+  // The framework route announcer is an always-present empty role=alert;
+  // only a non-empty alert is a real conversion failure.
+  const failure = page.getByRole("alert").filter({ hasText: /\S/ });
   const outcome = await Promise.race([
     ready.waitFor({ state: "visible", timeout: 180_000 }).then(() => "ready" as const),
     failure.waitFor({ state: "visible", timeout: 180_000 }).then(() => "error" as const),

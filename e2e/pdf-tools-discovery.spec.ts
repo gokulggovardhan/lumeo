@@ -204,6 +204,16 @@ test.describe("PDF Tools discovery", () => {
     const inputBytes = await source.save();
     expect(inputBytes.length).toBeGreaterThan(400_000);
 
+    // The upload input is server-rendered before React attaches its
+    // onChange handler; setting files in that gap loses the change event
+    // silently (proven in #772 CI trace: no pdf.js chunk was ever
+    // requested and the upload stage stayed empty). Wait for the real
+    // client-readiness marker the upload stage sets after hydration.
+    await expect(page.locator("#compress-pdf-upload")).toHaveAttribute(
+      "data-upload-client-ready",
+      "true",
+      { timeout: 30_000 },
+    );
     await page.locator("#compress-pdf-upload").setInputFiles({
       name: "phase1-mixed-content.pdf",
       mimeType: "application/pdf",
@@ -257,6 +267,16 @@ test.describe("PDF Tools discovery", () => {
     const sourceBytes = Buffer.from(await original.save());
 
     await page.goto("/pdf/compress");
+    // The upload input is server-rendered before React attaches its
+    // onChange handler; setting files in that gap loses the change event
+    // silently (proven in #772 CI trace: no pdf.js chunk was ever
+    // requested and the upload stage stayed empty). Wait for the real
+    // client-readiness marker the upload stage sets after hydration.
+    await expect(page.locator("#compress-pdf-upload")).toHaveAttribute(
+      "data-upload-client-ready",
+      "true",
+      { timeout: 30_000 },
+    );
     await page.locator("#compress-pdf-upload").setInputFiles({
       name: "phase1-form-preservation.pdf",
       mimeType: "application/pdf",
