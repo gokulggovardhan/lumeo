@@ -76,3 +76,101 @@ export function selectRetainedBackups(
   }
   return keep;
 }
+
+// Restore-preview (verify-only): parse and verify an uploaded Backup now
+// file and summarize it. This never writes anywhere — stored backups and
+// restore stay disabled until the storage step with its owner gate.
+export const BACKUP_PREVIEW_MAX_BYTES = 5 * 1024 * 1024;
+
+export type BackupPreview =
+  | {
+      ok: true;
+      createdAt: string;
+      counts: Record<BackupTable, number>;
+      totalRows: number;
+      checksumSha256: string;
+      checksumPrefix: string;
+    }
+  | { ok: false; reason: string };
+
+export async function summarizeBackupPreview(
+  input: unknown,
+  byteLength?: number,
+): Promise<BackupPreview> {
+  if (byteLength !== undefined && byteLength > BACKUP_PREVIEW_MAX_BYTES) {
+    return { ok: false, reason: "oversize" };
+  }
+  let payload: unknown = input;
+  if (typeof input === "string") {
+    if (new TextEncoder().encode(input).length > BACKUP_PREVIEW_MAX_BYTES) {
+      return { ok: false, reason: "oversize" };
+    }
+    try {
+      payload = JSON.parse(input);
+    } catch {
+      return { ok: false, reason: "invalid-json" };
+    }
+  }
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return { ok: false, reason: "invalid-format" };
+  }
+  const p = payload as Record<string, unknown>;
+  if (p.format !== BACKUP_FORMAT) return { ok: false, reason: "invalid-format" };
+  if (p.version !== BACKUP_VERSION) return { ok: false, reason: "unsupported-version" };
+  if (
+    typeof p.createdAt !== "string" ||
+    Number.isNaN(Date.parse(p.createdAt))
+  ) {
+    return { ok: false, reason: "invalid-created-at" };
+  }
+  if (
+    !Array.isArray(p.tables) ||
+    p.tables.join(",") !== [...BACKUP_TABLES].join(",")
+  ) {
+    return { ok: false, reason: "invalid-tables" };
+  }
+  if (!p.data || typeof p.data !== "object" || Array.isArray(p.data)) {
+    return { ok: false, reason: "invalid-tables" };
+  }
+  const data = p.data as Record<string, unknown>;
+  // Exact scope: exactly the 5 admin-managed tables, no extra table.
+  if (Object.keys(data).sort().join(",") !== [...BACKUP_TABLES].sort().join(",")) {
+    return { ok: false, reason: "invalid-tables" };
+  }
+  for (const table of BACKUP_TABLES) {
+    if (!Array.isArray(data[table])) return { ok: false, reason: "invalid-tables" };
+  }
+  if (!p.counts || typeof p.counts !== "object" || Array.isArray(p.counts)) {
+    return { ok: false, reason: "counts-mismatch" };
+  }
+  const counts = p.counts as Record<string, unknown>;
+  if (Object.keys(counts).sort().join(",") !== [...BACKUP_TABLES].sort().join(",")) {
+    return { ok: false, reason: "counts-mismatch" };
+  }
+  for (const table of BACKUP_TABLES) {
+    if (counts[table] !== (data[table] as unknown[]).length) {
+      return { ok: false, reason: "counts-mismatch" };
+    }
+  }
+  if (
+    typeof p.checksumSha256 !== "string" ||
+    !/^[0-9a-f]{64}$/.test(p.checksumSha256)
+  ) {
+    return { ok: false, reason: "checksum-mismatch" };
+  }
+  // Final gate: full format/version/exact-tables/counts/SHA-256 verify.
+  if (!(await verifyAdminBackup(payload))) {
+    return { ok: false, reason: "checksum-mismatch" };
+  }
+  const previewCounts = Object.fromEntries(
+    BACKUP_TABLES.map((t) => [t, (data[t] as unknown[]).length]),
+  ) as Record<BackupTable, number>;
+  return {
+    ok: true,
+    createdAt: p.createdAt,
+    counts: previewCounts,
+    totalRows: Object.values(previewCounts).reduce((a, b) => a + b, 0),
+    checksumSha256: p.checksumSha256,
+    checksumPrefix: p.checksumSha256.slice(0, 12),
+  };
+}
