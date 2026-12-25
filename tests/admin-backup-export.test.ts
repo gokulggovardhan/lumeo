@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
+  BACKUP_PREVIEW_MAX_BYTES,
   BACKUP_TABLES,
   buildAdminBackup,
   selectRetainedBackups,
+  summarizeBackupPreview,
   verifyAdminBackup,
   type BackupData,
 } from "../lib/admin/backup.ts";
@@ -73,4 +75,142 @@ test("settings shows real Backup now and honest remaining stored/restore state",
   assert.ok(page.includes("Backup now"), "Backup now missing");
   assert.ok(page.includes("Stored backup list"), "stored/restore honesty missing");
   assert.ok(page.includes("never included"), "scope honesty missing");
+});
+
+test("restore-preview summarizes a valid synthetic backup, verify-only", async () => {
+  const backup = await buildAdminBackup(sample, "2026-12-25T00:00:00.000Z");
+  const preview = await summarizeBackupPreview(JSON.stringify(backup));
+  assert.equal(preview.ok, true);
+  if (!preview.ok) return;
+  assert.equal(preview.createdAt, "2026-12-25T00:00:00.000Z");
+  assert.deepEqual(preview.counts, {
+    tool_categories: 1,
+    pdf_tools: 1,
+    announcements: 0,
+    seo_settings: 1,
+    site_settings: 1,
+  });
+  assert.equal(preview.totalRows, 4);
+  assert.equal(preview.checksumSha256, backup.checksumSha256);
+  assert.equal(preview.checksumPrefix, backup.checksumSha256.slice(0, 12));
+});
+
+test("restore-preview rejects tamper, extra table, wrong format/version, counts, oversize, non-JSON", async () => {
+  const backup = await buildAdminBackup(sample, "2026-12-25T00:00:00.000Z");
+
+  const tampered = structuredClone(backup);
+  (tampered.data.pdf_tools[0] as { enabled: boolean }).enabled = false;
+  assert.deepEqual(await summarizeBackupPreview(tampered), {
+    ok: false,
+    reason: "checksum-mismatch",
+  });
+
+  const extra = structuredClone(backup) as unknown as {
+    data: Record<string, unknown>;
+  };
+  extra.data.feedback_queries = [{ email: "x@example.com" }];
+  assert.deepEqual(await summarizeBackupPreview(extra), {
+    ok: false,
+    reason: "invalid-tables",
+  });
+
+  const wrongFormat = { ...backup, format: "something-else" };
+  assert.deepEqual(await summarizeBackupPreview(wrongFormat), {
+    ok: false,
+    reason: "invalid-format",
+  });
+
+  const wrongVersion = { ...backup, version: 2 };
+  assert.deepEqual(await summarizeBackupPreview(wrongVersion), {
+    ok: false,
+    reason: "unsupported-version",
+  });
+
+  const wrongCounts = structuredClone(backup);
+  wrongCounts.counts.pdf_tools = 99;
+  assert.deepEqual(await summarizeBackupPreview(wrongCounts), {
+    ok: false,
+    reason: "counts-mismatch",
+  });
+
+  assert.equal(BACKUP_PREVIEW_MAX_BYTES, 5 * 1024 * 1024);
+  assert.deepEqual(
+    await summarizeBackupPreview(backup, BACKUP_PREVIEW_MAX_BYTES + 1),
+    { ok: false, reason: "oversize" },
+  );
+  assert.deepEqual(await summarizeBackupPreview("not json {"), {
+    ok: false,
+    reason: "invalid-json",
+  });
+  assert.deepEqual(await summarizeBackupPreview(null), {
+    ok: false,
+    reason: "invalid-format",
+  });
+});
+
+test("preview action is owner-only, 5 MB capped, audited, and writes nothing", () => {
+  const actions = read("app/admin/(protected)/settings/actions.ts");
+  const start = actions.indexOf("export async function previewBackupFile");
+  assert.ok(start >= 0, "previewBackupFile missing");
+  const previewAction = actions.slice(start);
+  assert.ok(previewAction.includes("requireAdmin()"), "admin gate missing");
+  assert.ok(
+    previewAction.includes("canManageSettings(admin.role)"),
+    "owner gate missing",
+  );
+  assert.ok(
+    previewAction.includes("BACKUP_PREVIEW_MAX_BYTES"),
+    "5 MB cap missing",
+  );
+  assert.ok(
+    previewAction.includes("summarizeBackupPreview"),
+    "verify-only summarizer missing",
+  );
+  assert.ok(
+    previewAction.includes('action: "backup_preview"'),
+    "backup_preview audit missing",
+  );
+  assert.ok(
+    previewAction.includes("nothing was restored or changed"),
+    "nothing-changed wording missing",
+  );
+  // Verify-only contract: the preview action must not touch any table,
+  // RPC, storage or cache — audit log is its only write.
+  for (const banned of [
+    "createClient",
+    ".from(",
+    ".insert(",
+    ".upsert(",
+    ".update(",
+    ".delete(",
+    ".rpc(",
+    "revalidatePath",
+  ]) {
+    assert.ok(!previewAction.includes(banned), `preview must not use ${banned}`);
+  }
+});
+
+test("settings preview upload is owner-only with nothing-changed wording", () => {
+  const page = read("app/admin/(protected)/settings/page.tsx");
+  assert.ok(page.includes("previewBackupFile"), "preview action not wired");
+  assert.ok(page.includes('name="backup_file"'), "file input missing");
+  assert.ok(
+    page.includes('accept=".json,application/json"'),
+    "JSON accept missing",
+  );
+  assert.ok(page.includes("Preview backup file"), "preview label missing");
+  assert.ok(
+    page.includes("nothing is restored or changed"),
+    "preview-only wording missing",
+  );
+  assert.ok(
+    page.includes("Stored backups and restore"),
+    "stored/restore honesty missing",
+  );
+  const formStart = page.indexOf('aria-label="Preview backup file"');
+  assert.ok(formStart >= 0, "preview form missing");
+  assert.ok(
+    page.slice(Math.max(0, formStart - 200), formStart).includes("canEdit ?"),
+    "preview form must be owner-gated (canEdit)",
+  );
 });
