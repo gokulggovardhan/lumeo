@@ -153,6 +153,25 @@ function isRecoveredPdfWorkerBootstrapFailure(
 }
 
 
+function isRecoveredStaticAssetAbort(
+  failure: FailedRequest,
+  successfulResponseUrls: Set<string>,
+): boolean {
+  // A same-origin static asset request can be aborted by navigation or
+  // download handling and then fetched successfully. Only that recovered
+  // case is ignored; an asset that never loads remains fatal.
+  if (failure.method !== "GET" || failure.errorText !== "net::ERR_ABORTED") {
+    return false;
+  }
+  const url = new URL(failure.url);
+  return (
+    url.origin === "https://lumeo.in" &&
+    (url.pathname.startsWith("/_next/static/") ||
+      url.pathname.startsWith("/brand/")) &&
+    successfulResponseUrls.has(failure.url)
+  );
+}
+
 function isExpectedAnalyticsNavigationAbort(failure: FailedRequest): boolean {
   if (failure.method !== "POST") return false;
   const url = new URL(failure.url);
@@ -233,6 +252,7 @@ function expectCleanRuntime(
             failure,
             watch.successfulResponseUrls,
           ) &&
+          !isRecoveredStaticAssetAbort(failure, watch.successfulResponseUrls) &&
           !isExpectedAnalyticsNavigationAbort(failure),
       )
       .map((failure) => `${failure.method} ${failure.url}: ${failure.errorText}`),
@@ -724,7 +744,8 @@ test("production HTML to PDF preserves styled multi-page content and supports re
   const downloadOrError = async () => {
     if (testInfo.project.name === "webkit-mobile-production-conversion") {
       const fallback = page.getByRole("button", { name: "Download generated PDF" });
-      const failure = page.getByRole("alert");
+      // Empty route-announcer alert is not a conversion failure.
+      const failure = page.getByRole("alert").filter({ hasText: /\S/ });
       await generate.click();
       await expect.poll(async () => {
         if (await failure.isVisible()) return `HTML to PDF failed: ${await failure.innerText()}`;
@@ -736,8 +757,9 @@ test("production HTML to PDF preserves styled multi-page content and supports re
       return download;
     }
     const download = page.waitForEvent("download", { timeout: 240_000 });
-    const failure = page.getByRole("alert").waitFor({ state: "visible", timeout: 240_000 })
-      .then(async () => { throw new Error(`HTML to PDF failed: ${await page.getByRole("alert").innerText()}`); });
+    const failureAlert = page.getByRole("alert").filter({ hasText: /\S/ });
+    const failure = failureAlert.waitFor({ state: "visible", timeout: 240_000 })
+      .then(async () => { throw new Error(`HTML to PDF failed: ${await failureAlert.innerText()}`); });
     await generate.click();
     return Promise.race([download, failure]);
   };
