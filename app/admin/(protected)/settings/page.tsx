@@ -11,7 +11,10 @@ import { getSiteSettings } from "@/lib/admin/data";
 import { AdminActionForm } from "@/components/admin/AdminActionForm";
 import { canManageSettings } from "@/lib/admin/permissions";
 import { formatAdminDate } from "@/lib/admin/timezone";
-import { updateSiteSetting } from "@/app/admin/(protected)/settings/actions";
+import {
+  previewBackupFile,
+  updateSiteSetting,
+} from "@/app/admin/(protected)/settings/actions";
 
 const liveSettings = [
   [
@@ -235,11 +238,43 @@ export default async function SettingsPage() {
               Owner access is required to download a backup.
             </p>
           )}
+          {canEdit ? (
+            <AdminActionForm
+              aria-label="Preview backup file"
+              action={previewBackupFile}
+              className="mt-4 border-t border-[var(--border-hairline)] pt-4"
+            >
+              <p className="text-sm font-semibold text-[var(--text-primary)]">
+                Preview a backup file
+              </p>
+              <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">
+                Upload a Backup now JSON file (5 MB max) to verify its exact
+                tables, row counts and SHA-256 checksum. Preview only —
+                nothing is restored or changed. Stored backups and restore
+                are not enabled yet. Every preview is audit-logged.
+              </p>
+              <label className="mt-3 block text-xs font-semibold text-[var(--text-primary)]">
+                Backup JSON file
+                <input
+                  type="file"
+                  name="backup_file"
+                  accept=".json,application/json"
+                  required
+                  className="mt-1 block min-h-11 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 py-2 text-sm text-[var(--text-primary)]"
+                />
+              </label>
+              <div className="mt-3">
+                <AdminSubmitButton pendingLabel="Checking...">
+                  Preview backup file
+                </AdminSubmitButton>
+              </div>
+            </AdminActionForm>
+          ) : null}
           <p className="mt-3 text-xs leading-5 text-[var(--text-muted)]">
             Stored backup list, daily automatic backup and restore are not
             enabled yet: they need the storage step (retention 7 daily + 12
-            monthly, restore preview with type-RESTORE confirmation and a
-            safety snapshot first). Nothing here pretends they already work.
+            monthly, restore with type-RESTORE confirmation and a safety
+            snapshot first). Nothing here pretends they already work.
           </p>
         </div>
       </AdminSectionCard>
