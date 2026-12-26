@@ -18,7 +18,7 @@ Hard stops (full text in the manifest — this list is a pointer, not a copy):
    protected after Premium v2 — no redesign/alteration without explicit
    owner approval.
 5. No billing/payments/pricing/ads activation — validation only until the
-   owner explicitly approves. Backups local-only until custody is named.
+   owner explicitly approves. Stored admin backups in existing Supabase (owner-approved 2026-12-26); restore only after synthetic proof.
 
 Technical notes that are not governance (graphify usage, the generated
 Next.js agent-rules block) live in [`CLAUDE.md`](./CLAUDE.md) and are

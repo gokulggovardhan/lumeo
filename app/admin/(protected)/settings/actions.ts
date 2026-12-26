@@ -175,3 +175,55 @@ export async function previewBackupFile(formData: FormData) {
     message: `Preview only — nothing was restored or changed. Backup created ${preview.createdAt}. Rows: ${counts} (total ${preview.totalRows}). SHA-256 ${preview.checksumPrefix}… verified.`,
   };
 }
+
+// Stored backups (existing Supabase, owner-approved 2026-12-26). Manual
+// store + delete are owner-only and audit-gated in effect: a failed audit
+// is reported honestly via auditedActionState. Actual restore is NOT
+// enabled here; preview + type-RESTORE + safety snapshot gate is designed
+// and unit-tested, restore writes wait for synthetic proof on live storage.
+export async function storeBackupNow() {
+  const admin = await requireAdmin();
+  if (!canManageSettings(admin.role)) {
+    return errorState("Only owners can store a backup.");
+  }
+  const { storeManualBackup } = await import("@/lib/admin/backup-store");
+  const stored = await storeManualBackup(admin.userId);
+  if (!stored.ok) {
+    return errorState(
+      stored.reason === "source-unavailable"
+        ? "Backup unavailable: a data source could not be read. No partial backup was stored."
+        : "Stored backup unavailable: storage is not activated yet. Manual Backup now download still works.",
+    );
+  }
+  const audit = await writeAuditLog({
+    action: "backup_stored",
+    entityType: "admin_backup",
+    entityId: stored.id,
+    summary: `Owner stored manual admin backup (${stored.totalRows} rows, checksum ${stored.checksumPrefix}).`,
+  });
+  revalidatePath("/admin/settings");
+  return auditedActionState(
+    `Backup stored (${stored.totalRows} rows, checksum ${stored.checksumPrefix}…).`,
+    audit.ok,
+  );
+}
+
+export async function deleteStoredBackupAction(formData: FormData) {
+  const admin = await requireAdmin();
+  if (!canManageSettings(admin.role)) {
+    return errorState("Only owners can delete a stored backup.");
+  }
+  const id = formString(formData, "backup_id", 40);
+  const { deleteStoredBackup } = await import("@/lib/admin/backup-store");
+  if (!(await deleteStoredBackup(id))) {
+    return errorState("Stored backup could not be deleted. Nothing was changed.");
+  }
+  const audit = await writeAuditLog({
+    action: "backup_stored_delete",
+    entityType: "admin_backup",
+    entityId: id,
+    summary: "Owner deleted a stored admin backup.",
+  });
+  revalidatePath("/admin/settings");
+  return auditedActionState("Stored backup deleted.", audit.ok);
+}
