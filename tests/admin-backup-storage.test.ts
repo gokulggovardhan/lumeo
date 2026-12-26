@@ -50,6 +50,10 @@ test("daily automatic backup + retention 7 daily / 12 monthly / manual kept", ()
   assert.ok(migration.includes("limit 12"));
   assert.ok(!/delete from public\.admin_backups b\s+where b\.kind = 'manual'/.test(migration));
   assert.ok(migration.includes("on conflict (backup_date)"), "one scheduled per day");
+  assert.ok(migration.includes("'backup_scheduled'"), "scheduled store audit missing");
+  const route = read("app/admin/(protected)/settings/backup/route.ts");
+  assert.ok(route.includes("countsMatch"), "stored counts cross-check missing");
+  assert.ok(route.includes('stored.kind !== "manual"'), "manual checksum cross-check missing");
 });
 
 test("stored summary rejects bad kind/checksum; restore gate needs preview+RESTORE+snapshot", () => {
