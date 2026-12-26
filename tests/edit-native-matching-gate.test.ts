@@ -76,7 +76,12 @@ test("extraction error is never stamped current or written as zero runs (#702)",
   assert.match(source, /data-edit-text-extraction-retry/);
   assert.match(
     source,
-    /pageTextCapability\.category === "SCANNED_IMAGE" &&[\s\S]{0,220}!textDetectionErrorCurrent/,
-    "A failed extraction must not be reported as a scanned textless page",
+    /pageTextCapability\.category === "SCANNED_IMAGE" &&[\s\S]{0,420}textDetectionCurrent\s*\) \{/,
+    "Scanned health must wait for settled ok/empty detection, never pre-settle or on error",
+  );
+  assert.doesNotMatch(
+    source,
+    /setTextDetectionRetryNonce\(0\)/,
+    "Nonce resets on page/document change would start a second extraction cycle",
   );
 });
