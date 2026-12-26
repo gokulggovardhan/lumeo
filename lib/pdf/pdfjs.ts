@@ -54,6 +54,15 @@ export async function openPdfJsDocument(data: ArrayBuffer | Uint8Array) {
 // the user gets an actionable error instead of a frozen progress indicator.
 export const PAGE_RENDER_TIMEOUT_MS = 20_000;
 
+// Issue #702: the single automatic retry of a failed Edit PDF text
+// extraction gets a shorter budget than the first attempt. If attempt 1
+// already burned the full 20s in a hang, a transient-cause retry that will
+// succeed should do so quickly; capping attempt 2 bounds the worst-case
+// "Preparing editable text" wait at ~30s instead of ~40s. This cannot
+// regress a page whose first attempt succeeds today -- it only bounds the
+// already-failing path, which previously was stamped as zero text forever.
+export const TEXT_EXTRACTION_RETRY_TIMEOUT_MS = 10_000;
+
 // General-purpose guard for any single-page pdf.js operation (not just
 // canvas rendering) that could hang instead of rejecting -- e.g.
 // getTextContent() on a page with a malformed/circular content stream.
@@ -71,7 +80,12 @@ export async function withPageTimeout<T>(
       promise,
       new Promise<T>((_resolve, reject) => {
         timeoutId = globalThis.setTimeout(() => {
-          reject(new Error(`Page ${pageNumber} took too long to ${operation}.`));
+          const error = new Error(`Page ${pageNumber} took too long to ${operation}.`);
+          // Tag the timeout so callers can classify it without matching the
+          // human message (issue #702 tri-state extraction). Additive only:
+          // the message every existing caller may surface is unchanged.
+          error.name = "PageOperationTimeoutError";
+          reject(error);
         }, timeoutMs);
       }),
     ]);
