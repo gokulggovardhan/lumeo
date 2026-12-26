@@ -27,11 +27,26 @@ export async function GET(request: Request) {
     // rebuilt with a fresh canonical checksum so the downloaded file always
     // passes restore-preview verification.
     const payload = stored.payload as { data?: never; createdAt?: string };
-    const rebuilt = payload?.data
-      ? await buildAdminBackup(payload.data, payload.createdAt ?? stored.created_at)
-      : null;
+    let rebuilt = null;
+    try {
+      rebuilt = payload?.data
+        ? await buildAdminBackup(payload.data, payload.createdAt ?? stored.created_at)
+        : null;
+    } catch {
+      rebuilt = null;
+    }
     const preview = rebuilt ? await summarizeBackupPreview(rebuilt) : { ok: false as const };
-    if (!rebuilt || !preview.ok) {
+    // Stored counts/total must match the payload exactly; manual backups
+    // must also match their creation checksum (scheduled checksums are
+    // SQL-side, so their counts/total are the cross-check here).
+    const storedCounts = stored.counts as Record<string, number> | null;
+    const countsMatch =
+      rebuilt !== null &&
+      storedCounts !== null &&
+      Object.entries(rebuilt.counts).every(([t, n]) => storedCounts[t] === n) &&
+      Object.values(rebuilt.counts).reduce((a, b) => a + b, 0) === stored.total_rows &&
+      (stored.kind !== "manual" || rebuilt.checksumSha256 === stored.checksum_sha256);
+    if (!rebuilt || !preview.ok || !countsMatch) {
       return new Response("Stored backup failed verification. No file was produced.", {
         status: 503,
         headers: { "Cache-Control": "no-store" },
