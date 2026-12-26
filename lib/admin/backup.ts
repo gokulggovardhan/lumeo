@@ -174,3 +174,47 @@ export async function summarizeBackupPreview(
     checksumPrefix: p.checksumSha256.slice(0, 12),
   };
 }
+
+// Stored backups in existing Supabase (owner-approved 2026-12-26, ₹0).
+// Same admin-managed scope; actual restore stays disabled until synthetic
+// restore proof passes against the live storage table.
+export type StoredBackupKind = "daily" | "monthly" | "manual";
+export type StoredBackupSummary = {
+  id: string;
+  kind: StoredBackupKind;
+  createdAt: string;
+  totalRows: number;
+  checksumPrefix: string;
+};
+
+export function summarizeStoredBackup(row: {
+  id: string;
+  kind: string;
+  created_at: string;
+  total_rows: number;
+  checksum_sha256: string;
+}): StoredBackupSummary | null {
+  if (!["daily", "monthly", "manual"].includes(row.kind)) return null;
+  if (!/^[0-9a-f]{64}$/.test(row.checksum_sha256)) return null;
+  return {
+    id: row.id,
+    kind: row.kind as StoredBackupKind,
+    createdAt: row.created_at,
+    totalRows: row.total_rows,
+    checksumPrefix: row.checksum_sha256.slice(0, 12),
+  };
+}
+
+// Restore gate design (not yet enabled): a verified preview plus the exact
+// typed word RESTORE plus a safety snapshot first. Pure validator so the
+// gate is regression-tested before any restore write exists.
+export function validateRestoreConfirmation(input: {
+  typed: string;
+  previewOk: boolean;
+  safetySnapshotOk: boolean;
+}): { ok: true } | { ok: false; reason: string } {
+  if (!input.previewOk) return { ok: false, reason: "preview-not-verified" };
+  if (input.typed !== "RESTORE") return { ok: false, reason: "type-restore-required" };
+  if (!input.safetySnapshotOk) return { ok: false, reason: "safety-snapshot-required" };
+  return { ok: true };
+}
