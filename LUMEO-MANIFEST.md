@@ -159,10 +159,16 @@ owner only on:
 
 ## 10. Backup custody
 
-- Backups are **local-only** until the owner names and approves an external
-  custody destination. Nothing is uploaded to any external backup service
-  before that approval (§3). A local bundle with a passed restore drill is
-  the current standard; do not describe it as off-site or externally held.
+- Owner approved 2026-12-26: stored admin backups live in the **existing
+  Supabase** project at ₹0 (admin-managed catalog/announcements/SEO/settings
+  only; never user documents, passwords, secrets or feedback PII), with
+  daily automatic backup, retention 7 daily + 12 monthly, manual backups
+  kept until owner deletion, checksum + audit on every store/download/
+  delete/preview. Actual restore stays disabled until synthetic restore
+  proof passes, then requires preview, type-RESTORE confirmation and a
+  safety snapshot first. The local repo bundle with a passed restore drill
+  remains the code backup standard. No other external backup service is
+  approved.
 
 ## 11. Amending this manifest
 
