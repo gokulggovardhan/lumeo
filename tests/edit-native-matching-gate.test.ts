@@ -30,3 +30,53 @@ test("native PDF matching cannot publish an early fallback before PDF.js detecti
     "The readiness gate must be tied to exact source bytes and page",
   );
 });
+
+test("extraction error is never stamped current or written as zero runs (#702)", () => {
+  const source = readFileSync("components/pdf/EditPdfTool.tsx", "utf8");
+
+  // textDetectionCurrent excludes the error status, so every existing
+  // consumer (matching gate, overlays, empty card, redaction) stays closed.
+  assert.match(
+    source,
+    /canStampDetectionCurrent\(textDetectionRevision\.status\)/,
+    "Current detection must require a completed (ok/empty) status",
+  );
+  assert.match(
+    source,
+    /textDetectionRevision\?\.status === "error"/,
+    "Terminal error must be separately derivable for the honest error card",
+  );
+
+  // Effect C stamps provenance from the tri-state outcome, bounded by the
+  // shared runner, with the manual-retry nonce in its dependency list.
+  const effectStart = source.indexOf("await runTextExtractionAttempts");
+  assert.ok(effectStart >= 0, "Effect C must use the bounded extraction runner");
+  const effect = source.slice(effectStart, effectStart + 6000);
+  assert.match(effect, /status: "error"/, "Failure stamps error provenance");
+  assert.match(effect, /status: outcome\.kind/, "Success stamps ok/empty provenance");
+  assert.doesNotMatch(
+    effect,
+    /setPdfJsDetectedRunCount\(0\)/,
+    "Failure must not write a zero run count as evidence",
+  );
+  assert.match(
+    source,
+    /\}, \[pdf, pageIndex, docReady, textDetectionRetryNonce\]\);/,
+    "Manual Retry nonce must re-run exactly one bounded cycle",
+  );
+  assert.doesNotMatch(
+    effect,
+    /while\s*\(true\)|setInterval/,
+    "No unbounded or timer-based retry may exist in Effect C",
+  );
+
+  // Honest UI: distinct error card + Retry, never "No editable text found"
+  // for a failure, and capability/health zero-consumption is suppressed.
+  assert.match(source, /data-edit-text-extraction-error/);
+  assert.match(source, /data-edit-text-extraction-retry/);
+  assert.match(
+    source,
+    /pageTextCapability\.category === "SCANNED_IMAGE" &&[\s\S]{0,220}!textDetectionErrorCurrent/,
+    "A failed extraction must not be reported as a scanned textless page",
+  );
+});
