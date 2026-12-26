@@ -12,9 +12,12 @@ import { AdminActionForm } from "@/components/admin/AdminActionForm";
 import { canManageSettings } from "@/lib/admin/permissions";
 import { formatAdminDate } from "@/lib/admin/timezone";
 import {
+  deleteStoredBackupAction,
   previewBackupFile,
+  storeBackupNow,
   updateSiteSetting,
 } from "@/app/admin/(protected)/settings/actions";
+import { listStoredBackups } from "@/lib/admin/backup-store";
 
 const liveSettings = [
   [
@@ -63,6 +66,7 @@ export default async function SettingsPage() {
   const admin = await requireAdmin();
   const settings = await getSiteSettings();
   const canEdit = canManageSettings(admin.role);
+  const storedBackups = canEdit ? await listStoredBackups() : { available: false as const, items: [] };
 
   if (settings.error) {
     return (
@@ -250,8 +254,8 @@ export default async function SettingsPage() {
               <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">
                 Upload a Backup now JSON file (5 MB max) to verify its exact
                 tables, row counts and SHA-256 checksum. Preview only —
-                nothing is restored or changed. Stored backups and restore
-                are not enabled yet. Every preview is audit-logged.
+                nothing is restored or changed. Actual restore is not
+                enabled yet. Every preview is audit-logged.
               </p>
               <label className="mt-3 block text-xs font-semibold text-[var(--text-primary)]">
                 Backup JSON file
@@ -270,12 +274,59 @@ export default async function SettingsPage() {
               </div>
             </AdminActionForm>
           ) : null}
-          <p className="mt-3 text-xs leading-5 text-[var(--text-muted)]">
-            Stored backup list, daily automatic backup and restore are not
-            enabled yet: they need the storage step (retention 7 daily + 12
-            monthly, restore with type-RESTORE confirmation and a safety
-            snapshot first). Nothing here pretends they already work.
-          </p>
+          <div className="mt-4 border-t border-[var(--border-hairline)] pt-4">
+            <p className="text-sm font-semibold text-[var(--text-primary)]">
+              Stored backups
+            </p>
+            <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">
+              Stored in the existing Supabase at ₹0. Daily automatic backup
+              keeps 7 daily + 12 monthly; manual backups are kept until you
+              delete them. Actual restore is not enabled yet: it waits for
+              synthetic restore proof, then uses preview, type-RESTORE
+              confirmation and a safety snapshot first.
+            </p>
+            {canEdit && storedBackups.available ? (
+              <>
+                <AdminActionForm aria-label="Store backup now" action={storeBackupNow} className="mt-3">
+                  <AdminSubmitButton pendingLabel="Storing...">
+                    Store backup now
+                  </AdminSubmitButton>
+                </AdminActionForm>
+                {storedBackups.items.length ? (
+                  <ul className="mt-3 space-y-2">
+                    {storedBackups.items.map((item) => (
+                      <li key={item.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--border-hairline)] px-3 py-2 text-xs text-[var(--text-muted)]">
+                        <span className="font-semibold text-[var(--text-primary)]">{item.kind}</span>
+                        <span>{formatAdminDate(item.createdAt)}</span>
+                        <span>{item.totalRows} rows</span>
+                        <span>SHA-256 {item.checksumPrefix}…</span>
+                        <a href={`/admin/settings/backup?stored=${item.id}`} className="font-semibold text-[var(--text-primary)] underline">
+                          Download
+                        </a>
+                        <AdminActionForm aria-label="Delete stored backup" action={deleteStoredBackupAction}>
+                          <input type="hidden" name="backup_id" value={item.id} />
+                          <button type="submit" className="min-h-11 font-semibold text-[var(--text-primary)] underline">
+                            Delete
+                          </button>
+                        </AdminActionForm>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-2 text-xs text-[var(--text-muted)]">
+                    No stored backups yet. Store one now, or the daily
+                    automatic backup will create the first.
+                  </p>
+                )}
+              </>
+            ) : canEdit ? (
+              <p className="mt-2 text-xs font-semibold text-[var(--text-muted)]">
+                Stored backup storage is approved but not activated yet: the
+                database migration still has to be applied. Backup now
+                download and preview above already work.
+              </p>
+            ) : null}
+          </div>
         </div>
       </AdminSectionCard>
     </div>
