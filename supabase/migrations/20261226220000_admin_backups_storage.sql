@@ -113,6 +113,13 @@ begin
   on conflict (backup_date) where kind in ('daily', 'monthly') do nothing
   returning id into v_id;
 
+  if v_id is not null then
+    insert into public.audit_logs (actor_user_id, actor_role, action, entity_type, entity_id, summary, changes)
+    values (null, null, 'backup_scheduled', 'admin_backup', v_id::text,
+            'Scheduled ' || v_kind || ' admin backup stored (' || v_total || ' rows).',
+            jsonb_build_object('kind', v_kind, 'totalRows', v_total, 'checksumPrefix', left(v_checksum, 12)));
+  end if;
+
   -- Retention: keep newest 7 daily + 12 monthly; manual never auto-deleted.
   delete from public.admin_backups b
   where b.kind = 'daily'
