@@ -27,11 +27,11 @@ const FORM_ACTIONS_BY_PAGE: Record<string, string[]> = {
   ],
   "app/admin/(protected)/members/page.tsx": ["addAdminMember", "updateAdminMember"],
   "app/admin/(protected)/seo/page.tsx": ["saveSeoSetting", "deleteSeoSetting"],
-  "app/admin/(protected)/settings/page.tsx": ["updateSiteSetting", "previewBackupFile"],
+  "app/admin/(protected)/settings/page.tsx": ["updateSiteSetting", "previewBackupFile", "storeBackupNow", "deleteStoredBackupAction"],
   "app/admin/(protected)/tools/page.tsx": ["updateTool"],
 };
 
-test("A1 inventory: exactly the 18 known admin server actions exist", () => {
+test("A1 inventory: exactly the 20 known admin server actions exist", () => {
   const actionFiles = [
     "app/admin/(protected)/announcements/actions.ts",
     "app/admin/(protected)/errors/actions.ts",
@@ -51,6 +51,7 @@ test("A1 inventory: exactly the 18 known admin server actions exist", () => {
     "deleteAnnouncement",
     "deleteFeedbackQuery",
     "deleteSeoSetting",
+    "deleteStoredBackupAction",
     "ignoreErrorLog",
     "markErrorFixDeployed",
     "previewBackupFile",
@@ -60,6 +61,7 @@ test("A1 inventory: exactly the 18 known admin server actions exist", () => {
     "saveSeoSetting",
     "setFeedbackReadState",
     "signInAdmin",
+    "storeBackupNow",
     "toggleAnnouncement",
     "updateAdminMember",
     "updateSiteSetting",
