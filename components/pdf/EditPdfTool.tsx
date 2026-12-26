@@ -1589,9 +1589,12 @@ export default function EditPdfTool({ initialFile = null }: { initialFile?: File
     }
     if (
       pageTextCapability.category === "SCANNED_IMAGE" &&
-      // Issue #702: a failed extraction is not evidence of a scanned,
-      // textless page -- never report it as one.
-      !textDetectionErrorCurrent
+      // Issue #702: report scanned only once extraction has settled as a
+      // completed ok/empty result for this exact bytes+page. Before that
+      // (raster evidence in, extraction still running or failed) the
+      // classifier zero branch is not evidence of a textless page, and
+      // document-health facts latch once reported.
+      textDetectionCurrent
     ) {
       reportDocumentHealth(
         {
@@ -1620,7 +1623,7 @@ export default function EditPdfTool({ initialFile = null }: { initialFile?: File
     pageTextCapability.category,
     pdfMeta,
     reportDocumentHealth,
-    textDetectionErrorCurrent,
+    textDetectionCurrent,
   ]);
 
   // Product-facing explanations are derived from structured capability
@@ -2558,7 +2561,6 @@ export default function EditPdfTool({ initialFile = null }: { initialFile?: File
     setTextDetectionReady(false);
     setTextDetectionRevision(null);
     setTextMatchRevision(null);
-    setTextDetectionRetryNonce(0);
     setRestyleKeptOriginalText(false);
     setTextSearchOpen(false);
     setTextSearchQuery("");
@@ -2738,7 +2740,6 @@ export default function EditPdfTool({ initialFile = null }: { initialFile?: File
     setTextDetectionReady(false);
     setTextDetectionRevision(null);
     setTextMatchRevision(null);
-    setTextDetectionRetryNonce(0);
     // Cleared so the raster effect's "is this just a re-sharpen?" check is
     // exact. This effect runs whenever the PAGE or the DOCUMENT BYTES
     // change, so afterwards any render failure is a genuine failure to draw
