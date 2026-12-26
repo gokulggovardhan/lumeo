@@ -232,7 +232,15 @@ import {
   type RedactionBox,
 } from "@/lib/pdf/edit/redaction";
 import { useHistoryState } from "@/lib/sign/useHistoryState";
-import { openPdfJsDocument, renderPageWithTimeout, withPageTimeout, PAGE_RENDER_TIMEOUT_MS, clampRenderScaleToMaxDimension, clampRenderScaleToPixelBudget, computeAdaptiveRenderScale, quantizeRenderScale } from "@/lib/pdf/pdfjs";
+import { openPdfJsDocument, renderPageWithTimeout, withPageTimeout, PAGE_RENDER_TIMEOUT_MS, TEXT_EXTRACTION_RETRY_TIMEOUT_MS, clampRenderScaleToMaxDimension, clampRenderScaleToPixelBudget, computeAdaptiveRenderScale, quantizeRenderScale } from "@/lib/pdf/pdfjs";
+import {
+  canStampDetectionCurrent,
+  extractionStageFailure,
+  runTextExtractionAttempts,
+  type TextExtractionErrorKind,
+  type TextExtractionStage,
+  type TextExtractionStatus,
+} from "@/lib/pdf/edit/textExtractionOutcome";
 import { formatBytes as formatFileSize } from "@/lib/pdf/formatBytes";
 import { sanitizeFileStem } from "@/lib/pdf/sanitizeFileName";
 import { recordRecentFile } from "@/lib/recent-files";
@@ -827,11 +835,26 @@ export default function EditPdfTool({ initialFile = null }: { initialFile?: File
   const [textDetectionRevision, setTextDetectionRevision] = useState<{
     bytes: ArrayBuffer;
     pageIndex: number;
+    // Issue #702 tri-state: "ok"/"empty" are completed extractions;
+    // "error" is the absence of a result and must never read as zero text.
+    status: TextExtractionStatus;
+    attempts: number;
+    errorKind?: TextExtractionErrorKind;
   } | null>(null);
-  const textDetectionCurrent =
-    textDetectionReady &&
+  // Each manual Retry click starts one fresh bounded extraction cycle.
+  const [textDetectionRetryNonce, setTextDetectionRetryNonce] = useState(0);
+  const textDetectionRevisionMatches =
     textDetectionRevision?.bytes === pdf?.bytes &&
     textDetectionRevision?.pageIndex === pageIndex;
+  const textDetectionCurrent =
+    textDetectionReady &&
+    textDetectionRevisionMatches &&
+    textDetectionRevision !== null &&
+    canStampDetectionCurrent(textDetectionRevision.status);
+  const textDetectionErrorCurrent =
+    textDetectionReady &&
+    textDetectionRevisionMatches &&
+    textDetectionRevision?.status === "error";
   // PDF.js detection and native content-stream matching finish in separate
   // effects. A current detected run is therefore not yet a safe interactive
   // target until the matching/font/arbitration effect has also finished for
@@ -1564,7 +1587,15 @@ export default function EditPdfTool({ initialFile = null }: { initialFile?: File
       );
       return;
     }
-    if (pageTextCapability.category === "SCANNED_IMAGE") {
+    if (
+      pageTextCapability.category === "SCANNED_IMAGE" &&
+      // Issue #702: report scanned only once extraction has settled as a
+      // completed ok/empty result for this exact bytes+page. Before that
+      // (raster evidence in, extraction still running or failed) the
+      // classifier zero branch is not evidence of a textless page, and
+      // document-health facts latch once reported.
+      textDetectionCurrent
+    ) {
       reportDocumentHealth(
         {
           hasSearchableText: false,
@@ -1592,6 +1623,7 @@ export default function EditPdfTool({ initialFile = null }: { initialFile?: File
     pageTextCapability.category,
     pdfMeta,
     reportDocumentHealth,
+    textDetectionCurrent,
   ]);
 
   // Product-facing explanations are derived from structured capability
@@ -2902,6 +2934,14 @@ export default function EditPdfTool({ initialFile = null }: { initialFile?: File
   // it), never a requirement -- a failure here must not block the preview
   // or the export.
   //
+  // Issue #702 tri-state contract: extraction ends "ok" (runs found),
+  // "empty" (completed, genuinely zero runs -- the only state that
+  // authorises native-only fallback), or "error" (did not complete).
+  // An error is never stamped current and never written as zero runs:
+  // the page stays honestly read-only for existing text, with one
+  // automatic retry inside the cycle and a manual Retry affordance,
+  // instead of masquerading as a textless page forever.
+  //
   // Deliberately NOT keyed on rasterScale. getTextContent()'s output is a
   // property of the document, and textRunsFromContent is fed the page's own
   // scale-1 viewport, so every run this produces is identical at every
@@ -2915,67 +2955,116 @@ export default function EditPdfTool({ initialFile = null }: { initialFile?: File
     const doc = pdfJsDocRef.current;
     let cancelled = false;
     const textDetectionPerformanceStartedAt = window.performance.now();
-    let detectedRunCountForPerformance = 0;
-    let textDetectionSucceeded = false;
 
     void (async () => {
-      try {
-        const page = await doc.getPage(pageIndex + 1);
-        void detectRasterImageEvidence(page, pageIndex + 1).then((evidence) => {
-          if (cancelled) return;
-          setRasterImageEvidenceRevision({
-            bytes: pdf.bytes,
-            pageIndex,
-            evidence,
-          });
-        });
-        const pointViewport = page.getViewport({ scale: 1 });
-        const content = await withPageTimeout(page.getTextContent(), pageIndex + 1, PAGE_RENDER_TIMEOUT_MS, "extract text from");
-        if (cancelled) return;
-        // Point space, never the raster viewport -- see
-        // lib/pdf/edit/textRuns.ts's DetectedTextRun.fontSizePt.
-        const runs = textRunsFromContent(
-          content.items as never,
-          pointViewport.transform,
-          pointViewport.width,
-          pointViewport.height,
-          content.styles as never,
+      const outcome = await runTextExtractionAttempts<DetectedTextRun>(
+        async (attempt) => {
+          let stage: TextExtractionStage = "getPage";
+          try {
+            const page = await doc.getPage(pageIndex + 1);
+            if (attempt === 1) {
+              void detectRasterImageEvidence(page, pageIndex + 1)
+                .then((evidence) => {
+                  if (cancelled) return;
+                  setRasterImageEvidenceRevision({
+                    bytes: pdf.bytes,
+                    pageIndex,
+                    evidence,
+                  });
+                })
+                .catch(() => {
+                  // Raster evidence is best-effort and already fails
+                  // closed inside detectRasterImageEvidence; this guard
+                  // only keeps a state-write surprise from becoming an
+                  // unhandled rejection. It stamps nothing.
+                });
+            }
+            stage = "getTextContent";
+            const pointViewport = page.getViewport({ scale: 1 });
+            const content = await withPageTimeout(
+              page.getTextContent(),
+              pageIndex + 1,
+              attempt === 1
+                ? PAGE_RENDER_TIMEOUT_MS
+                : TEXT_EXTRACTION_RETRY_TIMEOUT_MS,
+              "extract text from",
+            );
+            stage = "conversion";
+            // Point space, never the raster viewport -- see
+            // lib/pdf/edit/textRuns.ts's DetectedTextRun.fontSizePt.
+            return textRunsFromContent(
+              content.items as never,
+              pointViewport.transform,
+              pointViewport.width,
+              pointViewport.height,
+              content.styles as never,
+            );
+          } catch (error) {
+            throw extractionStageFailure(stage, error);
+          }
+        },
+        {
+          isCancelled: () => cancelled,
+          canRetry: () => !cancelled && pdfJsDocRef.current === doc,
+        },
+      );
+      // A cancelled/stale cycle stamps nothing at all.
+      if (cancelled || outcome.kind === "cancelled") return;
+
+      performanceDiagnosticsRef.current?.recordDuration(
+        "text-detection",
+        window.performance.now() - textDetectionPerformanceStartedAt,
+        {
+          pageNumber: pageIndex + 1,
+          detail: {
+            success: outcome.kind !== "error",
+            status: outcome.kind,
+            attempts: outcome.attempts,
+            runCount: outcome.kind === "error" ? 0 : outcome.runs.length,
+            ...(outcome.kind === "error"
+              ? { errorKind: outcome.errorKind }
+              : {}),
+          },
+        },
+      );
+
+      if (outcome.kind === "error") {
+        // Name/message only, never document content. Extraction failure
+        // used to be completely silent, which is part of why #702 was
+        // hard to see.
+        const error = outcome.error;
+        console.error(
+          "[lumeo] Edit PDF text extraction failed",
+          error instanceof Error ? `${error.name}: ${error.message}` : String(error),
         );
-        detectedRunCountForPerformance = runs.length;
-        textDetectionSucceeded = true;
-        setPdfJsDetectedRunCount(runs.length);
-        setDetectedTextRuns(runs);
-      } catch {
-        if (!cancelled) {
-          setPdfJsDetectedRunCount(0);
-          setDetectedTextRuns([]);
-        }
-      } finally {
-        // "Ready" is meaningful only together with the exact document/page
-        // revision that produced the result. This stamp makes stale results
-        // fail closed during history/document transitions.
-        if (!cancelled) {
-          performanceDiagnosticsRef.current?.recordDuration(
-            "text-detection",
-            window.performance.now() - textDetectionPerformanceStartedAt,
-            {
-              pageNumber: pageIndex + 1,
-              detail: {
-                success: textDetectionSucceeded,
-                runCount: detectedRunCountForPerformance,
-              },
-            },
-          );
-          setTextDetectionRevision({ bytes: pdf.bytes, pageIndex });
-          setTextDetectionReady(true);
-        }
+        // Do not write runs or a zero run count as evidence: leave the
+        // reset state untouched and stamp only the error provenance.
+        setTextDetectionRevision({
+          bytes: pdf.bytes,
+          pageIndex,
+          status: "error",
+          attempts: outcome.attempts,
+          errorKind: outcome.errorKind,
+        });
+        setTextDetectionReady(true);
+        return;
       }
+
+      setPdfJsDetectedRunCount(outcome.runs.length);
+      setDetectedTextRuns([...outcome.runs]);
+      setTextDetectionRevision({
+        bytes: pdf.bytes,
+        pageIndex,
+        status: outcome.kind,
+        attempts: outcome.attempts,
+      });
+      setTextDetectionReady(true);
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [pdf, pageIndex, docReady]);
+  }, [pdf, pageIndex, docReady, textDetectionRetryNonce]);
 
   // What the raster scale SHOULD be for how large the page is currently
   // being shown. stageWidthPx already includes zoom (the zoom wrapper sets
@@ -7967,10 +8056,38 @@ export default function EditPdfTool({ initialFile = null }: { initialFile?: File
                     </div>
                   ) : null}
 
-                  {activeTool === "select" && !textDetectionCurrent && selectedRunIndices.length === 0 && pageImageUrl ? (
+                  {activeTool === "select" && !textDetectionCurrent && !textDetectionErrorCurrent && selectedRunIndices.length === 0 && pageImageUrl ? (
                     <p role="status" className="absolute left-3 top-3 z-20 rounded-[var(--radius-lg)] border border-[var(--text-primary)]/14 bg-[var(--atelier-surface-1)]/90 px-3 py-1.5 text-[11px] leading-5 text-[var(--text-primary)]/50 shadow-lg">
                       Preparing editable text…
                     </p>
+                  ) : null}
+
+                  {activeTool === "select" && textDetectionErrorCurrent && selectedRunIndices.length === 0 && pageImageUrl ? (
+                    <div
+                      role="alert"
+                      data-edit-text-extraction-error
+                      className="absolute left-3 top-3 z-20 max-w-[340px] rounded-[var(--radius-lg)] border border-[var(--text-primary)]/14 bg-[var(--atelier-surface-1)]/94 p-3 shadow-lg backdrop-blur-sm"
+                    >
+                      <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--text-primary)]/40">
+                        Couldn&apos;t read this page&apos;s text
+                      </span>
+                      <p className="mt-1.5 text-[11px] leading-5 text-[var(--text-primary)]/60">
+                        Lumeo couldn&apos;t extract this page&apos;s existing text, so it can&apos;t be
+                        selected or edited right now. Preview, adding new text, and export still work.
+                      </p>
+                      <button
+                        type="button"
+                        data-edit-text-extraction-retry
+                        onClick={() => {
+                          setTextDetectionReady(false);
+                          setTextDetectionRevision(null);
+                          setTextDetectionRetryNonce((nonce) => nonce + 1);
+                        }}
+                        className="mt-2.5 min-h-11 rounded-lg border border-[var(--text-primary)]/14 px-3 text-xs font-bold text-[var(--text-primary)]/70 transition hover:border-[var(--text-primary)]/24 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lumeo-gold)]"
+                      >
+                        Retry reading text
+                      </button>
+                    </div>
                   ) : null}
 
                   {activeTool === "select" &&

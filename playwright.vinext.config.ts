@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./e2e",
-  testMatch: "edit-vinext.spec.ts",
+  testMatch: ["edit-vinext.spec.ts", "edit-702-reopen.spec.ts"],
   timeout: 120_000,
   expect: { timeout: 90_000 },
   fullyParallel: false,
