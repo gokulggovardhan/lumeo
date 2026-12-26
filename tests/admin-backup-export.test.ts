@@ -65,7 +65,9 @@ test("download route is owner-only, fail-closed, audit-gated, no-store", () => {
   assert.ok(route.includes("audit log could not be recorded"), "audit gate missing");
   assert.ok(route.includes('"Cache-Control": "no-store"'), "no-store missing");
   assert.ok(route.includes("attachment; filename="), "download disposition missing");
-  assert.ok(route.includes(".range(from, from + 999)"), "paginated read missing (silent truncation risk)");
+  assert.ok(route.includes("readAdminBackupData"), "shared paginated reader missing");
+  const store = read("lib/admin/backup-store.ts");
+  assert.ok(store.includes(".range(from, from + 999)"), "paginated read missing (silent truncation risk)");
   assert.ok(!/feedback_queries|admin_members|service_role/i.test(route), "banned source in route");
 });
 
@@ -73,7 +75,7 @@ test("settings shows real Backup now and honest remaining stored/restore state",
   const page = read("app/admin/(protected)/settings/page.tsx");
   assert.ok(page.includes("/admin/settings/backup"), "backup download link missing");
   assert.ok(page.includes("Backup now"), "Backup now missing");
-  assert.ok(page.includes("Stored backup list"), "stored/restore honesty missing");
+  assert.ok(page.includes("Stored backups"), "stored/restore honesty missing");
   assert.ok(page.includes("never included"), "scope honesty missing");
 });
 
@@ -152,7 +154,8 @@ test("preview action is owner-only, 5 MB capped, audited, and writes nothing", (
   const actions = read("app/admin/(protected)/settings/actions.ts");
   const start = actions.indexOf("export async function previewBackupFile");
   assert.ok(start >= 0, "previewBackupFile missing");
-  const previewAction = actions.slice(start);
+  const nextExport = actions.indexOf("\nexport async function", start + 1);
+  const previewAction = actions.slice(start, nextExport === -1 ? undefined : nextExport);
   assert.ok(previewAction.includes("requireAdmin()"), "admin gate missing");
   assert.ok(
     previewAction.includes("canManageSettings(admin.role)"),
@@ -204,7 +207,7 @@ test("settings preview upload is owner-only with nothing-changed wording", () =>
     "preview-only wording missing",
   );
   assert.ok(
-    page.includes("Stored backups and restore"),
+    page.includes("Actual restore is not"),
     "stored/restore honesty missing",
   );
   const formStart = page.indexOf('aria-label="Preview backup file"');
