@@ -65,11 +65,13 @@ test("Merge lock is narrow; Split protection requires explicit approval", () => 
   assert.match(manifest, /without explicit owner approval/i);
 });
 
-test("no billing/payments/pricing/ads activation; backups local-only", () => {
+test("no billing/payments/pricing/ads activation; backups in existing Supabase", () => {
   assert.match(manifest, /No billing, no payments, no pricing/i);
   assert.match(manifest, /advertising are activated/i);
   assert.match(manifest, /validation-only/i);
-  assert.match(manifest, /Backups are \*\*local-only\*\*/i);
+  assert.match(manifest, /existing\s+Supabase/i);
+  assert.match(manifest, /never user documents, passwords, secrets or feedback PII/i);
+  assert.match(manifest, /restore stays disabled until synthetic restore/i);
 });
 
 test("CLAUDE.md is pointer + retained technical notes, never wholesale-deleted", () => {
