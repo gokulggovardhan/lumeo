@@ -1,15 +1,19 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
+  canMoveElementZOrder,
   canResizeElement,
   createInkElement,
   createShapeElement,
   createTextElement,
   createWhiteoutElement,
   deleteElement,
+  duplicateElement,
   elementsForPage,
   isLineShape,
   moveElementByArrowKey,
+  moveElementZOrder,
   patchElement,
   resizeElementByArrowKey,
 } from "../lib/pdf/edit/elements.ts";
@@ -137,4 +141,88 @@ test("resizeElementByArrowKey never grows past the stage edge from the element's
   const grown = resizeElementByArrowKey(el, 1000, 1000, 2);
   assert.equal(grown.widthPct, 100 - el.xPct);
   assert.equal(grown.heightPct, 100 - el.yPct);
+});
+
+// Elite Editor slice: element duplicate + z-order (bring forward / send
+// backward). Array order is paint order -- export.ts groups by page in
+// input order and paints in that order -- so these pure helpers are the
+// whole feature; EditPdfTool only wires them through setElements (undo).
+test("duplicateElement appends an independent, offset copy on top of its page", () => {
+  const original = patchElement([createTextElement("a", 0, 10, 10)], "a", {
+    text: "Hello",
+    bold: true,
+  } as Partial<ReturnType<typeof createTextElement>>)[0];
+  const other = createShapeElement("b", 0, 50, 50, "rect");
+  const elements = [original, other];
+  const next = duplicateElement(elements, "a", "a-copy");
+  assert.equal(next.length, 3);
+  const copy = next[2];
+  assert.equal(copy.id, "a-copy", "duplicate is appended last (topmost on its page)");
+  assert.equal(copy.pageIndex, 0);
+  assert.equal(copy.xPct, 12);
+  assert.equal(copy.yPct, 12);
+  assert.ok(copy.type === "text" && copy.text === "Hello" && copy.bold === true);
+  // Independence: patching the copy never touches the original.
+  const patched = patchElement(next, "a-copy", { xPct: 90 });
+  assert.equal(patched.find((item) => item.id === "a")?.xPct, 10);
+  assert.equal(elements.length, 2, "input array is not mutated");
+});
+
+test("duplicateElement clamps the offset copy to the stage edge", () => {
+  const el = createTextElement("a", 0, 95, 98);
+  const copy = duplicateElement([el], "a", "a-copy")[1];
+  assert.equal(copy.xPct, 100 - el.widthPct);
+  assert.equal(copy.yPct, 100 - el.heightPct);
+});
+
+test("duplicateElement is a same-reference no-op for a missing or colliding id", () => {
+  const elements = [createTextElement("a", 0, 10, 10)];
+  assert.equal(duplicateElement(elements, "missing", "x"), elements);
+  assert.equal(duplicateElement(elements, "a", "a"), elements);
+});
+
+test("moveElementZOrder swaps with the nearest same-page neighbour, skipping other pages", () => {
+  const a = createTextElement("a", 0, 10, 10);
+  const otherPage = createTextElement("x", 1, 10, 10);
+  const b = createTextElement("b", 0, 20, 20);
+  const c = createTextElement("c", 0, 30, 30);
+  const elements = [a, otherPage, b, c];
+  assert.deepEqual(
+    moveElementZOrder(elements, "a", "forward").map((item) => item.id),
+    ["b", "x", "a", "c"],
+    "forward swaps past the interleaved other-page element without moving it",
+  );
+  assert.deepEqual(
+    moveElementZOrder(elements, "c", "backward").map((item) => item.id),
+    ["a", "x", "c", "b"],
+  );
+  assert.deepEqual(elements.map((item) => item.id), ["a", "x", "b", "c"], "input is not mutated");
+});
+
+test("moveElementZOrder at the same-page bound is a same-reference no-op", () => {
+  const elements = [createTextElement("a", 0, 10, 10), createTextElement("b", 0, 20, 20)];
+  assert.equal(moveElementZOrder(elements, "a", "backward"), elements);
+  assert.equal(moveElementZOrder(elements, "b", "forward"), elements);
+  assert.equal(moveElementZOrder(elements, "missing", "forward"), elements);
+  assert.equal(canMoveElementZOrder(elements, "a", "backward"), false);
+  assert.equal(canMoveElementZOrder(elements, "a", "forward"), true);
+  assert.equal(canMoveElementZOrder(elements, "b", "forward"), false);
+  assert.equal(canMoveElementZOrder(elements, "missing", "forward"), false);
+});
+
+// Guard: the UI wiring and the export paint-order assumption this slice
+// relies on stay pinned, so a refactor cannot silently unwire the buttons
+// or reorder export painting under them.
+test("guard: EditPdfTool wires duplicate/z-order through setElements and export paints in array order", () => {
+  const tool = readFileSync("components/pdf/EditPdfTool.tsx", "utf8");
+  assert.match(tool, /duplicateElement\(elements, selectedElement\.id, newId\)/);
+  assert.match(tool, /moveElementZOrder\(elements, selectedElement\.id, direction\)/);
+  assert.match(tool, /aria-label="Duplicate element"/);
+  assert.match(tool, /aria-label="Bring element forward"/);
+  assert.match(tool, /aria-label="Send element backward"/);
+  assert.match(tool, /canMoveElementZOrder\(elements, selectedElement\.id, "forward"\)/);
+  assert.match(tool, /canMoveElementZOrder\(elements, selectedElement\.id, "backward"\)/);
+  const exporter = readFileSync("lib/pdf/edit/export.ts", "utf8");
+  assert.match(exporter, /list\.push\(element\)/, "export groups elements preserving input order");
+  assert.match(exporter, /for \(const element of pageElements\)/, "export paints each page in array order");
 });
