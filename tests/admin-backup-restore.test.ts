@@ -113,7 +113,7 @@ test("apply restores synthetic rows, safety snapshot read before any write", asy
   if (!result.ok) return;
   assert.equal(result.status, "restored");
   assert.deepEqual(store.data, target);
-  assert.deepEqual(store.events, ["read", "replace"]);
+  assert.deepEqual(store.events, ["read", "replace", "read"]);
   const expectedSafety = await buildAdminBackup(live, options.safetyCreatedAt);
   assert.equal(result.safetyChecksumSha256, expectedSafety.checksumSha256);
 });
