@@ -50,8 +50,11 @@ import {
   createShapeElement,
   createTextElement,
   createWhiteoutElement,
+  canMoveElementZOrder,
   deleteElement,
+  duplicateElement,
   elementsForPage,
+  moveElementZOrder,
   patchElement,
   type EditElement,
   type ShapeKind,
@@ -6064,6 +6067,28 @@ export default function EditPdfTool({ initialFile = null }: { initialFile?: File
   }
   const selectedElement = useMemo(() => elements.find((item) => item.id === selectedId) ?? null, [elements, selectedId]);
 
+  // Elite Editor slice: duplicate + z-order for the selected overlay
+  // element. Both route through setElements, so the existing undo/redo
+  // snapshot and export invalidation apply unchanged; array order is paint
+  // order (export.ts paints each page's elements in array order), so no
+  // export change is needed. A same-reference result is a no-op and must
+  // not push an empty undo step.
+  function handleDuplicateSelectedElement() {
+    if (!selectedElement) return;
+    const newId = nextElementId();
+    const next = duplicateElement(elements, selectedElement.id, newId);
+    if (next === elements) return;
+    setElements(next);
+    setSelectedId(newId);
+  }
+
+  function handleMoveSelectedElementZOrder(direction: "forward" | "backward") {
+    if (!selectedElement) return;
+    const next = moveElementZOrder(elements, selectedElement.id, direction);
+    if (next === elements) return;
+    setElements(next);
+  }
+
   const localCustomFontExportIssue = useMemo(() => {
     for (const element of elements) {
       if (element.type !== "text" || !element.fontAssetId || !element.text.trim()) continue;
@@ -6925,6 +6950,23 @@ export default function EditPdfTool({ initialFile = null }: { initialFile?: File
           </button>
           <button type="button" onClick={redo} disabled={!canRedo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)" className="grid h-9 !w-9 shrink-0 place-items-center rounded-[var(--radius-md)] text-[var(--text-secondary)] transition hover:bg-[var(--text-primary)]/[0.06] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lumeo-gold)] disabled:cursor-not-allowed disabled:opacity-30">
             <RedoIcon />
+          </button>
+        </div>
+
+        <div className="mx-1 h-6 w-px shrink-0 bg-[var(--text-primary)]/10" />
+
+        {/* Elite Editor slice: selected-element duplicate + z-order.
+            Disabled with no selection; z-order also disables at the
+            same-page bound so no empty undo step is ever pushed. */}
+        <div className="flex items-center gap-0.5">
+          <button type="button" onClick={handleDuplicateSelectedElement} disabled={!selectedElement} aria-label="Duplicate element" title="Duplicate selected element" className="grid h-9 shrink-0 place-items-center rounded-[var(--radius-md)] px-2.5 text-xs font-semibold text-[var(--text-secondary)] transition hover:bg-[var(--text-primary)]/[0.06] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lumeo-gold)] disabled:cursor-not-allowed disabled:opacity-30">
+            Duplicate
+          </button>
+          <button type="button" onClick={() => handleMoveSelectedElementZOrder("forward")} disabled={!selectedElement || !canMoveElementZOrder(elements, selectedElement.id, "forward")} aria-label="Bring element forward" title="Bring selected element forward (on top of the next element on this page)" className="grid h-9 shrink-0 place-items-center rounded-[var(--radius-md)] px-2.5 text-xs font-semibold text-[var(--text-secondary)] transition hover:bg-[var(--text-primary)]/[0.06] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lumeo-gold)] disabled:cursor-not-allowed disabled:opacity-30">
+            Bring forward
+          </button>
+          <button type="button" onClick={() => handleMoveSelectedElementZOrder("backward")} disabled={!selectedElement || !canMoveElementZOrder(elements, selectedElement.id, "backward")} aria-label="Send element backward" title="Send selected element backward (behind the previous element on this page)" className="grid h-9 shrink-0 place-items-center rounded-[var(--radius-md)] px-2.5 text-xs font-semibold text-[var(--text-secondary)] transition hover:bg-[var(--text-primary)]/[0.06] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lumeo-gold)] disabled:cursor-not-allowed disabled:opacity-30">
+            Send backward
           </button>
         </div>
 
