@@ -160,6 +160,68 @@ function clampPct(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+// Elite Editor slice (duplicate + z-order): array order IS paint order.
+// export.ts groups elements by page preserving input order and paints each
+// page's list in that order, so a later element paints on top of an earlier
+// one on the same page. Duplicate/z-order therefore need no export change:
+// they only produce a new elements array for the existing undo snapshot.
+export type ElementZOrderDirection = "forward" | "backward";
+
+const DUPLICATE_OFFSET_PCT = 2;
+
+// Returns a new array with an independent copy of the element appended
+// (topmost on its page), offset so it does not exactly cover the original
+// and clamped to the stage the same way arrow-key moves clamp. A missing
+// id or a colliding newId is a no-op returning the SAME array reference,
+// so callers can skip pushing an empty undo step.
+export function duplicateElement(elements: EditElement[], id: string, newId: string): EditElement[] {
+  const source = elements.find((item) => item.id === id);
+  if (!source || elements.some((item) => item.id === newId)) return elements;
+  const copy: EditElement = {
+    ...source,
+    id: newId,
+    xPct: clampPct(source.xPct + DUPLICATE_OFFSET_PCT, 0, Math.max(0, 100 - source.widthPct)),
+    yPct: clampPct(source.yPct + DUPLICATE_OFFSET_PCT, 0, Math.max(0, 100 - source.heightPct)),
+  };
+  return [...elements, copy];
+}
+
+function zOrderSwapIndex(elements: EditElement[], id: string, direction: ElementZOrderDirection): number {
+  const index = elements.findIndex((item) => item.id === id);
+  if (index < 0) return -1;
+  const step = direction === "forward" ? 1 : -1;
+  // Nearest neighbour on the SAME page only: elements of other pages are
+  // interleaved in this array and must never be swapped across pages.
+  for (let i = index + step; i >= 0 && i < elements.length; i += step) {
+    if (elements[i].pageIndex === elements[index].pageIndex) return i;
+  }
+  return -1;
+}
+
+export function canMoveElementZOrder(
+  elements: EditElement[],
+  id: string,
+  direction: ElementZOrderDirection,
+): boolean {
+  return zOrderSwapIndex(elements, id, direction) >= 0;
+}
+
+// "forward" swaps with the next same-page element (painted later, on top);
+// "backward" swaps with the previous one. At the bound (or for a missing
+// id) returns the SAME array reference -- no empty undo step.
+export function moveElementZOrder(
+  elements: EditElement[],
+  id: string,
+  direction: ElementZOrderDirection,
+): EditElement[] {
+  const index = elements.findIndex((item) => item.id === id);
+  const swapIndex = zOrderSwapIndex(elements, id, direction);
+  if (index < 0 || swapIndex < 0) return elements;
+  const next = [...elements];
+  [next[index], next[swapIndex]] = [next[swapIndex], next[index]];
+  return next;
+}
+
 // Phase 9.3 keyboard-editing hardening: computes the new position for one
 // Arrow-key move step, clamped the same way EditElementView.tsx's own
 // pointer-drag already clamps a move (never past the stage edge, in either
