@@ -30,7 +30,7 @@
 // mapping their corners into native space via toNativePoint is sufficient.
 
 import { PDFDocument, StandardFonts, degrees, rgb } from "pdf-lib";
-import { validatePlacedImageDataUrl, type EditElement } from "./elements";
+import { validatePlacedImageDataUrl, type EditElement } from "./elements.ts";
 import { localCustomFontTextIssue, type LocalCustomFontAsset } from "./localCustomFont.ts";
 
 type PageRotation = 0 | 90 | 180 | 270;
