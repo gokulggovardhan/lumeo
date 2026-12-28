@@ -47,8 +47,8 @@ export default async function ToolsPage({
   if (tools.error || categories.error) {
     return (
       <div className="space-y-7">
-        <AdminPageHeader eyebrow="Catalog" title="Tools" description="Manage the database catalog for Lumeo PDF tools." />
-        <AdminEmptyState title="Tool catalog is unavailable" description="Tool or category state could not be verified, so catalog changes are disabled until the data service recovers." />
+        <AdminPageHeader eyebrow="Catalog" title="Tools" description="Live tool catalog." />
+        <AdminEmptyState title="Tools Unavailable" description="Changes are off until data recovers." />
       </div>
     );
   }
@@ -85,7 +85,7 @@ export default async function ToolsPage({
       <AdminPageHeader
         eyebrow="Catalog"
         title="Tools"
-        description="Search, review, and safely update the live PDF tool catalog. Status, availability, and maintenance changes use the existing protected server action and audit trail."
+        description="Update status, category and maintenance. Every save is audited."
         meta={
           <AdminStatusBadge tone={canEdit ? "success" : "neutral"}>
             {canEdit ? "Editing enabled" : "Analyst · read only"}
@@ -93,16 +93,16 @@ export default async function ToolsPage({
         }
       />
 
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <AdminMetricCard label="Catalog tools" value={tools.data.length} detail="Database-backed tool records." />
-        <AdminMetricCard label="Enabled" value={enabledCount} detail="Available to public catalog resolution." tone="success" />
-        <AdminMetricCard label="Maintenance" value={maintenanceCount} detail="Tools currently blocked for maintenance." tone={maintenanceCount ? "warning" : "neutral"} />
-        <AdminMetricCard label="Filtered results" value={filteredTools.length} detail={activeFilters ? "Matches the current URL-backed filters." : "Showing the complete catalog."} tone="gold" />
+      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <AdminMetricCard label="Tools" value={tools.data.length} detail="In the catalog." />
+        <AdminMetricCard label="Enabled" value={enabledCount} detail="Live for visitors." tone="success" />
+        <AdminMetricCard label="Maintenance" value={maintenanceCount} detail="Blocked for maintenance." tone={maintenanceCount ? "warning" : "neutral"} />
+        <AdminMetricCard label="Showing" value={filteredTools.length} detail={activeFilters ? "Matches your filters." : "Full catalog."} tone="gold" />
       </section>
 
       <AdminSectionCard
-        title="Public state policy"
-        description="The selected state and Enabled publicly flag resolve to one effective public behavior. Disabled always wins and fails closed."
+        title="What visitors see"
+        description="State + Enabled decide visibility. Disabled always wins."
       >
         <div className="grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-5">
           {[
@@ -123,7 +123,7 @@ export default async function ToolsPage({
         </p>
       </AdminSectionCard>
 
-      <AdminSectionCard title="Find tools" description="Filters are server-rendered and encoded in the URL, so operational views can be bookmarked or shared.">
+      <AdminSectionCard title="Find tools">
         <form action="/admin/tools" method="get" className="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(13rem,1.5fr)_repeat(4,minmax(9rem,1fr))_auto]">
           <label className="text-xs font-semibold text-[var(--text-secondary)]">
             Search
@@ -164,7 +164,7 @@ export default async function ToolsPage({
 
       <AdminSectionCard
         title="Tool management"
-        description={canEdit ? "Edit a row, then press Save in that row — the result appears at the bottom. Each save is one audited change. Usage shows verified tool opens for today (IST) when analytics is available." : "Analyst access is read-only. Usage shows verified tool opens for today (IST) when analytics is available."}
+        description={canEdit ? "Edit a row, press Save in that row. Usage = opens today (IST)." : "Read-only. Usage = opens today (IST)."}
       >
         <AdminDataTable
           columns={["Tool", "Category", "Public route", "State", "Maintenance", "Today opens (IST)", "Updated (IST)", "Action"]}
@@ -212,7 +212,7 @@ export default async function ToolsPage({
               <AdminSubmitButton key="save" form={formId} variant="secondary" pendingLabel="Saving..." confirmMessage={`Save changes to "${tool.name}"? Live catalog availability can change immediately.`}>Save</AdminSubmitButton>,
             ];
           })}
-          empty={<AdminEmptyState title="No tools match these filters" description="Clear or broaden the current filters. The catalog records have not been changed." />}
+          empty={<AdminEmptyState title="No tools match these filters" description="Clear filters to see all tools." />}
         />
       </AdminSectionCard>
     </div>
