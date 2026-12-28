@@ -1,0 +1,21 @@
+{
+  "note": "Skeleton with verified fields only. Licence notices remain incomplete/pending and are not shipped. Every pending item is a generator blocker; do not add licence texts or source URLs here without verifying them against the exact shipped artifact.",
+  "pending": [
+    "office runtime: exact corresponding-source URL and verbatim bundled-component notices for the shipped release",
+    "zetajs helper: verified version and verbatim licence text",
+    "fonts: verbatim OFL-1.1 texts and copyright lines for the exact served Fraunces and IBM Plex Mono files",
+    "libheif-js: corresponding-source URL and bundled codec component list",
+    "pdfjs-dist nested licence files (standard_fonts, cmaps, iccs, wasm) read from the installed package",
+    "tesseract traineddata, harfbuzzjs and lucide-react verbatim licence texts from the installed packages"
+  ],
+  "status": "incomplete-pending-verification",
+  "verified": {
+    "fontFamilies": [
+      "Fraunces",
+      "IBM Plex Mono"
+    ],
+    "officeReleaseId": "zeta-24-2-2026-09-21-a",
+    "officeReleaseTag": "office-runtime-zeta-24-2-2026-09-21-a",
+    "officeSourceBaseUrl": "https://cdn.zetaoffice.net/zetaoffice_latest/"
+  }
+}

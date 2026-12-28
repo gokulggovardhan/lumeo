@@ -55,6 +55,15 @@ jobs:
       - name: Install exact dependencies
         run: npm ci
 
+      # Report-only licence census: incomplete notices must never block
+      # unrelated PRs or ship publicly. Blockers go to the job summary
+      # and the notices-census artifact only.
+      - name: Licence notices census (report-only)
+        continue-on-error: true
+        run: |
+          node scripts/generate-notices.mjs --report-only . artifacts/notices
+          cat artifacts/notices/census.md >> "$GITHUB_STEP_SUMMARY"
+
       - name: Run focused Lumeo PDF lint
         run: >
           npm exec eslint --
@@ -138,6 +147,36 @@ jobs:
 
       - name: Verify public routes
         run: npm run verify:public
+
+      # Evidence for MPL/LGPL exclusion decisions; reuses the build
+      # above, no extra build. Counts only, never bundle contents.
+      - name: Licence bundle markers (report-only)
+        if: always()
+        continue-on-error: true
+        run: |
+          mkdir -p artifacts/notices
+          {
+            echo "bundle-marker census (files containing marker, dist/ only)"
+            if [ -d dist ]; then
+              for marker in satori @vercel/og resvg sharp libvips lightningcss; do
+                count=$(grep -R -I -l --exclude='*.map' -F "$marker" dist 2>/dev/null | wc -l)
+                echo "$marker: $count"
+              done
+            else
+              echo "dist absent (build did not complete); markers not tested"
+            fi
+          } > artifacts/notices/bundle-markers.txt
+          cat artifacts/notices/bundle-markers.txt
+
+      - name: Upload licence notices census
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: notices-census
+          path: artifacts/notices
+          if-no-files-found: warn
+          retention-days: 14
 
   admin-browser-e2e:
     name: Admin auth — Chromium + WebKit
