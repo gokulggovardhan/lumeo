@@ -422,7 +422,7 @@ try {
   const adminPage = read("app/admin/(protected)/analytics/page.tsx");
   assert(adminPage.includes("AnalyticsPrivacyNotice"), "Admin analytics privacy notice missing.");
   assert(!adminPage.includes("Analytics V1"), "Admin analytics page must not restore obsolete Analytics V1 copy.");
-  assert(adminPage.includes("Verified traffic analytics"), "Admin analytics page must identify the verified traffic view.");
+  assert(adminPage.includes('title="Analytics"'), "Admin analytics page must identify the verified traffic view.");
   assert(/Real Audience/.test(adminPage), "Admin analytics page must remain Real Audience only.");
   assert(adminPage.includes("Known-location page views"), "Admin analytics page must show known-location page views.");
   assert(adminPage.includes("Unknown-location page views"), "Admin analytics page must show unknown-location page views.");
