@@ -1,24 +1,33 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AdminMetricCard } from "@/components/admin/AdminMetricCard";
-import { AdminSectionCard } from "@/components/admin/AdminSectionCard";
 import type { VerifiedLiveTrafficData } from "@/lib/admin/live-analytics-types";
 import { formatLocationLabel } from "@/lib/analytics/location-names";
 
+// Compact Real Hits card (owner direction 2026-12-28): one card, short
+// labels, mini chart, recent hits as page, time and place only. Data and
+// privacy rules unchanged: Real Audience page views only, no IP or
+// visitor/session identifier shown, unavailable never reads as zero.
+// Poll diet unchanged: 60s, visible tab only, manual Refresh.
 const REFRESH_INTERVAL_MS = 60_000;
 
 function formatTime(value: string | null) {
   if (!value) return "None yet";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Unknown";
-  return new Intl.DateTimeFormat("en-IN", {
-    timeZone: "Asia/Kolkata",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  }).format(date) + " IST";
+  return (
+    new Intl.DateTimeFormat("en-IN", {
+      timeZone: "Asia/Kolkata",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false,
+    }).format(date) + " IST"
+  );
+}
+
+function shortTime(value: string) {
+  return formatTime(value).replace(" IST", "");
 }
 
 function locationLabel(hit: VerifiedLiveTrafficData["recentHits"][number]) {
@@ -49,14 +58,11 @@ export function LiveTrafficPanel({
     inFlightRef.current = true;
     setRefreshing(true);
     try {
-      const response = await fetch(
-        "/admin/analytics/live",
-        {
-          cache: "no-store",
-          credentials: "same-origin",
-          headers: { Accept: "application/json" },
-        },
-      );
+      const response = await fetch("/admin/analytics/live", {
+        cache: "no-store",
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
+      });
       if (!response.ok) {
         throw new Error(`Live analytics returned HTTP ${response.status}.`);
       }
@@ -73,8 +79,8 @@ export function LiveTrafficPanel({
     } catch {
       setError(
         data
-          ? "Unable to refresh analytics. Showing the last verified snapshot."
-          : "Unable to refresh analytics.",
+          ? "Refresh failed. Showing the last verified snapshot."
+          : "Live hits are unavailable.",
       );
       setStale(Boolean(data));
     } finally {
@@ -93,161 +99,199 @@ export function LiveTrafficPanel({
   }, [refresh]);
 
   const maxMinuteHits = useMemo(
-    () => Math.max(1, ...(data?.minuteBuckets.map((bucket) => bucket.pageViews) ?? [1])),
+    () =>
+      Math.max(
+        1,
+        ...(data?.minuteBuckets.map((bucket) => bucket.pageViews) ?? [1]),
+      ),
     [data],
   );
 
+  const stats = data
+    ? [
+        { label: "Hits · 60 sec", value: data.summary.pageViewsLastMinute },
+        {
+          label: "Hits · 5 min",
+          value: data.summary.pageViewsLastFiveMinutes,
+        },
+        {
+          label: "Visitors · 5 min",
+          value: data.summary.activeVisitorsLastFiveMinutes,
+        },
+        {
+          label: "Sessions · 5 min",
+          value: data.summary.activeSessionsLastFiveMinutes,
+        },
+      ]
+    : [];
+
   return (
-    <AdminSectionCard
-      title="Live Traffic"
-      description="Near-real-time Real Audience page views. Auto-refreshes every 60 seconds while this tab is visible; use Refresh now for an immediate update. “Active” means activity within the last five minutes."
-      action={
+    <section
+      aria-label="Real Hits, live traffic"
+      className="rounded-2xl border border-[var(--border-hairline)] bg-white shadow-[var(--shadow-sm)]"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] px-5 py-4 sm:px-6">
+        <div className="min-w-0">
+          <h2 className="flex items-center gap-2 text-sm font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+            <span
+              aria-hidden="true"
+              className={`h-2 w-2 shrink-0 rounded-full ${data && !stale ? "bg-[var(--lumeo-seal-400)]" : "bg-[var(--lumeo-gold-400)]"}`}
+            />
+            Real Hits · Live
+          </h2>
+          <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">
+            {data
+              ? `Live · updated ${formatTime(data.asOf)}${stale ? " · stale" : ""} · auto-refresh 60 sec`
+              : "Live · Unavailable"}
+          </p>
+        </div>
         <button
           type="button"
           onClick={() => void refresh()}
           disabled={refreshing}
           className="inline-flex min-h-11 items-center rounded-xl border border-[var(--border-subtle)] px-3 text-sm font-semibold text-[var(--text-secondary)] hover:border-[var(--border-premium)] hover:text-[var(--text-primary)] disabled:cursor-wait disabled:opacity-60"
         >
-          {refreshing ? "Refreshing…" : "Refresh now"}
+          {refreshing ? "Refreshing…" : "Refresh"}
         </button>
-      }
-    >
-      <div
-        aria-busy={refreshing}
-        className={stale ? "opacity-90" : undefined}
-      >
-      {error ? (
-        <div className="mb-4 rounded-xl border border-[rgba(216,109,109,0.32)] bg-[rgba(216,109,109,0.08)] px-4 py-3 text-sm text-[var(--text-secondary)]">
-          {error}
-          {stale && data ? (
-            <span className="ml-1">
-              Last verified snapshot: {formatTime(data.asOf)}.
-            </span>
-          ) : null}
-        </div>
-      ) : null}
+      </div>
 
-      {data ? (
-        <div className="space-y-5">
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <AdminMetricCard
-              label="Hits · 60 sec"
-              value={data.summary.pageViewsLastMinute}
-              detail="Verified Page Views in the rolling last 60 seconds."
-              tone="gold"
-            />
-            <AdminMetricCard
-              label="Hits · 5 min"
-              value={data.summary.pageViewsLastFiveMinutes}
-              detail="Verified Page Views in the rolling last five minutes."
-            />
-            <AdminMetricCard
-              label="Active Visitors"
-              value={data.summary.activeVisitorsLastFiveMinutes}
-              detail="Distinct privacy-preserving visitors with a Page View in the last five minutes."
-              definition="Distinct verified visitor pseudonyms with at least one Real Audience page view in the rolling last five minutes."
-              tone="success"
-            />
-            <AdminMetricCard
-              label="Active Sessions"
-              value={data.summary.activeSessionsLastFiveMinutes}
-              detail="Distinct 30-minute sessions with activity in the last five minutes."
-              definition="Distinct verified 30-minute session pseudonyms with at least one Real Audience page view in the rolling last five minutes."
-            />
-          </div>
+      <div aria-busy={refreshing} className="px-5 py-4 sm:px-6">
+        {error ? (
+          <p
+            role="status"
+            className="mb-4 rounded-xl border border-[rgba(216,109,109,0.32)] bg-[rgba(216,109,109,0.08)] px-4 py-3 text-sm text-[var(--text-secondary)]"
+          >
+            {error}
+            {stale && data ? (
+              <span className="ml-1">
+                Last verified snapshot: {formatTime(data.asOf)}.
+              </span>
+            ) : null}
+          </p>
+        ) : null}
 
-          <div className="grid gap-5 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
-            <div className="rounded-xl border border-[var(--border-hairline)] p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-semibold text-[var(--text-primary)]">Last 10 minutes</h3>
-                  <p className="mt-1 text-xs text-[var(--text-muted)]">
-                    Page Views per minute · latest hit {formatTime(data.summary.lastPageViewAt)}
+        {data ? (
+          <div className="space-y-4">
+            <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {stats.map((stat) => (
+                <div
+                  key={stat.label}
+                  className="rounded-xl border border-[var(--border-hairline)] bg-[rgba(var(--lumeo-paper-rgb),0.02)] px-4 py-3"
+                >
+                  <dt className="text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--text-subtle)]">
+                    {stat.label}
+                  </dt>
+                  <dd className="mt-1 text-2xl font-semibold tracking-[-0.03em] text-[var(--text-primary)] [font-variant-numeric:tabular-nums]">
+                    {stat.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+              <div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--text-subtle)]">
+                    Last 10 minutes
+                  </h3>
+                  <p className="text-xs tabular-nums text-[var(--text-muted)]">
+                    Last hit {formatTime(data.summary.lastPageViewAt)}
                   </p>
                 </div>
-                <span className="text-xs font-semibold text-[var(--text-subtle)]">
-                  Last updated {formatTime(data.asOf)}
-                  {stale ? " · stale" : ""}
-                </span>
-              </div>
-              <div className="mt-4 space-y-2">
-                {data.minuteBuckets.map((bucket) => (
-                  <div
-                    key={bucket.minute}
-                    className="grid grid-cols-[4.5rem_minmax(0,1fr)_2.5rem] items-center gap-2 text-xs"
-                  >
-                    <span className="text-[var(--text-muted)]">{formatTime(bucket.minute).replace(" IST", "")}</span>
-                    <div className="h-2 overflow-hidden rounded-full bg-[rgba(var(--lumeo-paper-rgb),0.06)]">
-                      <div
-                        className="h-full rounded-full bg-[var(--lumeo-gold-400)]"
-                        style={{ width: `${Math.max(2, (bucket.pageViews / maxMinuteHits) * 100)}%` }}
-                        aria-hidden="true"
-                      />
-                    </div>
-                    <span className="text-right font-semibold tabular-nums text-[var(--text-primary)]">
-                      {bucket.pageViews}
-                    </span>
-                  </div>
-                ))}
-              </div>
-              <div className="mt-4 grid grid-cols-2 gap-3 border-t border-[var(--border-hairline)] pt-4 text-xs">
-                <div>
-                  <p className="font-semibold text-[var(--text-primary)]">
-                    {data.summary.knownLocationPageViewsLastFiveMinutes}
-                  </p>
-                  <p className="text-[var(--text-muted)]">Known-location hits · 5 min</p>
-                </div>
-                <div>
-                  <p className="font-semibold text-[var(--text-primary)]">
-                    {data.summary.unknownLocationPageViewsLastFiveMinutes}
-                  </p>
-                  <p className="text-[var(--text-muted)]">Unknown-location hits · 5 min</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="min-w-0 rounded-xl border border-[var(--border-hairline)]">
-              <div className="border-b border-[var(--border-hairline)] px-4 py-3">
-                <h3 className="text-sm font-semibold text-[var(--text-primary)]">Recent hits</h3>
-                <p className="mt-1 text-xs text-[var(--text-muted)]">
-                  Latest verified Page Views only. No IP address or visitor/session identifier is displayed.
-                </p>
-              </div>
-              {data.recentHits.length > 0 ? (
-                <div className="max-h-[360px] divide-y divide-[var(--border-hairline)] overflow-y-auto">
-                  {data.recentHits.map((hit, index) => (
+                <div
+                  role="img"
+                  aria-label={`Hits per minute, last 10 minutes: ${data.minuteBuckets
+                    .map(
+                      (bucket) =>
+                        `${shortTime(bucket.minute)} ${bucket.pageViews}`,
+                    )
+                    .join(", ")}`}
+                  className="mt-3 flex h-16 items-end gap-1.5"
+                >
+                  {data.minuteBuckets.map((bucket) => (
                     <div
-                      key={`${hit.occurredAt}-${hit.pagePath ?? ""}-${index}`}
-                      className="grid min-w-0 gap-1 px-4 py-3 sm:grid-cols-[6rem_minmax(0,1fr)] sm:gap-x-4"
+                      key={bucket.minute}
+                      title={`${shortTime(bucket.minute)} IST · ${bucket.pageViews} hits`}
+                      className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1 self-stretch"
                     >
-                      <span className="text-xs tabular-nums text-[var(--text-subtle)]">
-                        {formatTime(hit.occurredAt).replace(" IST", "")}
+                      <span className="text-[10px] font-semibold tabular-nums text-[var(--text-muted)]">
+                        {bucket.pageViews}
                       </span>
-                      <div className="min-w-0">
-                        <p className="break-all text-sm font-semibold text-[var(--text-primary)]">
-                          {pageLabel(hit.pagePath)}
-                        </p>
-                        <p className="mt-1 break-words text-xs text-[var(--text-muted)]">
-                          {locationLabel(hit)}
-                        </p>
-                      </div>
+                      <div
+                        aria-hidden="true"
+                        className="w-full max-w-6 rounded-t-md bg-[var(--lumeo-gold-400)]"
+                        style={{
+                          height: `${Math.max(4, (bucket.pageViews / maxMinuteHits) * 72)}%`,
+                        }}
+                      />
                     </div>
                   ))}
                 </div>
-              ) : (
-                <div className="px-4 py-8 text-center text-sm text-[var(--text-muted)]">
-                  No verified Page Views in the last 30 minutes.
-                </div>
-              )}
+                <p className="mt-3 border-t border-[var(--border-hairline)] pt-3 text-xs text-[var(--text-muted)]">
+                  Place known{" "}
+                  <strong className="font-semibold tabular-nums text-[var(--text-primary)]">
+                    {data.summary.knownLocationPageViewsLastFiveMinutes}
+                  </strong>{" "}
+                  · unknown{" "}
+                  <strong className="font-semibold tabular-nums text-[var(--text-primary)]">
+                    {data.summary.unknownLocationPageViewsLastFiveMinutes}
+                  </strong>{" "}
+                  · 5 min
+                </p>
+              </div>
+
+              <div className="min-w-0">
+                <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--text-subtle)]">
+                  Recent hits
+                </h3>
+                {data.recentHits.length > 0 ? (
+                  <ul className="mt-2 max-h-56 divide-y divide-[var(--border-hairline)] overflow-y-auto">
+                    {data.recentHits.map((hit, index) => (
+                      <li
+                        key={`${hit.occurredAt}-${hit.pagePath ?? ""}-${index}`}
+                        className="flex min-w-0 items-baseline gap-3 py-2 text-sm"
+                      >
+                        <span className="shrink-0 text-xs tabular-nums text-[var(--text-subtle)]">
+                          {shortTime(hit.occurredAt)}
+                        </span>
+                        <span className="min-w-0 break-all font-semibold text-[var(--text-primary)]">
+                          {pageLabel(hit.pagePath)}
+                        </span>
+                        <span className="ml-auto shrink-0 text-right text-xs text-[var(--text-muted)]">
+                          {locationLabel(hit)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <div className="mt-2 rounded-xl border border-dashed border-[var(--border-default)] bg-[rgba(var(--lumeo-paper-rgb),0.03)] px-4 py-6 text-center">
+                    <p className="text-sm font-semibold text-[var(--text-primary)]">
+                      No hits in the last 30 minutes
+                    </p>
+                    <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">
+                      Last hit {formatTime(data.summary.lastPageViewAt)}. New
+                      hits appear here within 60 seconds.
+                    </p>
+                  </div>
+                )}
+                <p className="mt-2 text-xs text-[var(--text-muted)]">
+                  Page · time (IST) · place only. No IP or visitor ID shown.
+                </p>
+              </div>
             </div>
           </div>
-        </div>
-      ) : (
-        <div className="py-6 text-sm text-[var(--text-muted)]">
-          Unable to refresh analytics.
-        </div>
-      )}
+        ) : (
+          <div className="rounded-xl border border-dashed border-[var(--border-default)] bg-[rgba(var(--lumeo-paper-rgb),0.03)] px-4 py-6 text-center">
+            <p className="text-sm font-semibold text-[var(--text-primary)]">
+              Unavailable
+            </p>
+            <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">
+              Live hits could not be verified. This is not a zero. Try
+              Refresh.
+            </p>
+          </div>
+        )}
       </div>
-    </AdminSectionCard>
+    </section>
   );
 }
