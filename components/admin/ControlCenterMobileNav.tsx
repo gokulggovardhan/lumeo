@@ -79,10 +79,10 @@ export function ControlCenterMobileNav({
         </a>
 
         <div className="hidden min-w-0 flex-1 text-center sm:block">
-          <p className="truncate text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--text-muted)]">
+          <p className="truncate text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--text-secondary)]">
             {environment === "production" ? "Production" : environment} · Cloudflare · IST
           </p>
-          <p className="mt-0.5 truncate font-mono text-[10px] text-[var(--text-subtle)]">
+          <p className="mt-0.5 truncate font-mono text-[11px] font-semibold text-[var(--text-muted)]">
             {revision ? revision.slice(0, 10) : "revision unavailable"}
           </p>
         </div>
