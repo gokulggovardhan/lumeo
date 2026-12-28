@@ -147,7 +147,7 @@ export default async function AnalyticsPage({
             </select>
           </label>
           <label className="text-xs font-semibold text-[var(--text-secondary)]">
-            Custom start
+            Start date (custom range)
             <input
               type="date"
               name="start"
@@ -157,7 +157,7 @@ export default async function AnalyticsPage({
             />
           </label>
           <label className="text-xs font-semibold text-[var(--text-secondary)]">
-            Custom end
+            End date (custom range)
             <input
               type="date"
               name="end"
@@ -179,7 +179,7 @@ export default async function AnalyticsPage({
         <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
           <AdminStatusBadge tone="gold">Real Audience</AdminStatusBadge>
           <AdminStatusBadge tone="gold">Selected: {range.label}</AdminStatusBadge>
-          <span>{range.startDate} to {range.endDate}</span>
+          <span>{range.startDate} to {range.endDate} (IST)</span>
           {data?.asOf ? (
             <span>· Last updated {formatAdminDateTime(data.asOf, "medium")}</span>
           ) : null}
