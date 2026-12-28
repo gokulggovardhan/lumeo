@@ -12,7 +12,7 @@
 
 export type ShapeKind = "rect" | "ellipse" | "line" | "highlight";
 
-export type EditElementType = "text" | "shape" | "whiteout" | "ink";
+export type EditElementType = "text" | "shape" | "whiteout" | "ink" | "image";
 
 export type EditElementBase = {
   id: string;
@@ -54,7 +54,27 @@ export type InkEditElement = EditElementBase & {
   pngDataUrl: string;
 };
 
-export type EditElement = TextEditElement | ShapeEditElement | WhiteoutEditElement | InkEditElement;
+// Elite Editor slice (placed image): PNG/JPEG only. dataUrl is the
+// browser-normalized re-encode (see lib/pdf/edit/placedImage.ts), never the
+// raw picked file, so EXIF/GPS metadata and CMYK/EXIF-orientation surprises
+// cannot reach preview or export. naturalWidth/naturalHeight are the
+// normalized pixel dimensions, kept for aspect math and honest labelling.
+export type PlacedImageMimeType = "image/png" | "image/jpeg";
+
+export type ImageEditElement = EditElementBase & {
+  type: "image";
+  dataUrl: string;
+  mimeType: PlacedImageMimeType;
+  naturalWidth: number;
+  naturalHeight: number;
+};
+
+export type EditElement =
+  | TextEditElement
+  | ShapeEditElement
+  | WhiteoutEditElement
+  | InkEditElement
+  | ImageEditElement;
 
 const DEFAULT_TEXT_WIDTH_PCT = 20;
 const DEFAULT_TEXT_HEIGHT_PCT = 4;
@@ -134,6 +154,134 @@ export function createInkElement(
   pngDataUrl: string,
 ): InkEditElement {
   return { id, type: "ink", pageIndex, xPct, yPct, widthPct, heightPct, pngDataUrl };
+}
+
+// --- Placed image validation + placement (pure; decode lives in
+// lib/pdf/edit/placedImage.ts, export embed in lib/pdf/edit/export.ts) ---
+//
+// Caps are a memory/privacy bound, not a quality claim: the data URL is
+// retained in undo snapshots (shared string reference, not copied bytes),
+// and a phone-sized decode must not exhaust a mobile tab. Anything above a
+// cap is rejected with a user-readable reason, never silently downscaled
+// past the stated normalization or dropped at export.
+export const MAX_PLACED_IMAGE_FILE_BYTES = 10 * 1024 * 1024;
+export const MAX_PLACED_IMAGE_DIMENSION_PX = 6000;
+export const MAX_PLACED_IMAGE_PIXELS = 24_000_000;
+export const MAX_PLACED_IMAGE_NORMALIZED_DIMENSION_PX = 2048;
+export const MAX_PLACED_IMAGE_DATA_URL_CHARS = 8 * 1024 * 1024;
+export const PLACED_IMAGE_ACCEPT = "image/png,image/jpeg,.png,.jpg,.jpeg";
+
+export type PlacedImageValidation =
+  | { ok: true; mimeType: PlacedImageMimeType }
+  | { ok: false; error: string };
+
+export type PlacedImageCheck = { ok: true } | { ok: false; error: string };
+
+// Magic-byte sniffing only: the declared MIME type and file extension are
+// attacker/user-controlled and are never trusted. SVG (script-bearing),
+// GIF/WebP/HEIC and everything else fail closed here even if a picker
+// filter was bypassed.
+export function sniffPlacedImageMimeType(header: Uint8Array): PlacedImageMimeType | null {
+  const pngSignature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  if (header.length >= pngSignature.length && pngSignature.every((byte, i) => header[i] === byte)) {
+    return "image/png";
+  }
+  if (header.length >= 3 && header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff) {
+    return "image/jpeg";
+  }
+  return null;
+}
+
+export function validatePlacedImageFile(fileSizeBytes: number, header: Uint8Array): PlacedImageValidation {
+  if (!Number.isFinite(fileSizeBytes) || fileSizeBytes <= 0) {
+    return { ok: false, error: "That image file is empty. Choose a PNG or JPEG image." };
+  }
+  if (fileSizeBytes > MAX_PLACED_IMAGE_FILE_BYTES) {
+    return { ok: false, error: "That image is larger than 10 MB. Choose a smaller PNG or JPEG image." };
+  }
+  const mimeType = sniffPlacedImageMimeType(header);
+  if (!mimeType) {
+    return { ok: false, error: "Only PNG and JPEG images can be placed. SVG, GIF, WebP and HEIC are not supported here." };
+  }
+  return { ok: true, mimeType };
+}
+
+export function validatePlacedImageDimensions(widthPx: number, heightPx: number): PlacedImageCheck {
+  if (
+    !Number.isInteger(widthPx) || !Number.isInteger(heightPx) || widthPx <= 0 || heightPx <= 0 ||
+    widthPx > MAX_PLACED_IMAGE_DIMENSION_PX || heightPx > MAX_PLACED_IMAGE_DIMENSION_PX ||
+    widthPx * heightPx > MAX_PLACED_IMAGE_PIXELS
+  ) {
+    return {
+      ok: false,
+      error: "That image is too large to place safely in this browser. Choose an image up to 6000 x 6000 pixels and 24 megapixels.",
+    };
+  }
+  return { ok: true };
+}
+
+// Validates a normalized data URL before it becomes an element and again
+// before export embed, so a corrupt/mismatched payload fails closed with a
+// message instead of degrading into a silently skipped export page.
+export function validatePlacedImageDataUrl(dataUrl: string, mimeType: PlacedImageMimeType): PlacedImageCheck {
+  const prefix = `data:${mimeType};base64,`;
+  if (!dataUrl.startsWith(prefix) || dataUrl.length <= prefix.length) {
+    return { ok: false, error: "That image could not be read. Choose a PNG or JPEG image and try again." };
+  }
+  if (dataUrl.length > MAX_PLACED_IMAGE_DATA_URL_CHARS) {
+    return { ok: false, error: "That image is too large to place after processing. Choose a smaller image, or a JPEG instead of a PNG." };
+  }
+  return { ok: true };
+}
+
+// Initial placement: centered, aspect-preserved, fitted inside 40% x 40% of
+// the page. Percent coordinates are per-axis, so the page aspect ratio must
+// enter the math or a square image would place stretched on a portrait page.
+export function fitPlacedImagePlacement(
+  naturalWidth: number,
+  naturalHeight: number,
+  pageWidth: number,
+  pageHeight: number,
+): { xPct: number; yPct: number; widthPct: number; heightPct: number } {
+  const maxWidthPct = 40;
+  const maxHeightPct = 40;
+  const imageAspect = naturalWidth / naturalHeight;
+  const pageAspect = pageWidth / pageHeight;
+  // heightPct for a given widthPct, preserving visual aspect.
+  const heightForWidth = (widthPct: number) => (widthPct * pageAspect) / imageAspect;
+  let widthPct = maxWidthPct;
+  let heightPct = heightForWidth(widthPct);
+  if (heightPct > maxHeightPct) {
+    heightPct = maxHeightPct;
+    widthPct = (heightPct * imageAspect) / pageAspect;
+  }
+  return {
+    xPct: (100 - widthPct) / 2,
+    yPct: (100 - heightPct) / 2,
+    widthPct,
+    heightPct,
+  };
+}
+
+// Returns null (fail closed) for any invalid payload/dimension/placement;
+// the caller surfaces the matching validate* error and adds no element and
+// no undo step.
+export function createImageElement(
+  id: string,
+  pageIndex: number,
+  placement: { xPct: number; yPct: number; widthPct: number; heightPct: number },
+  image: { dataUrl: string; mimeType: PlacedImageMimeType; naturalWidth: number; naturalHeight: number },
+): ImageEditElement | null {
+  if (!validatePlacedImageDataUrl(image.dataUrl, image.mimeType).ok) return null;
+  if (!validatePlacedImageDimensions(image.naturalWidth, image.naturalHeight).ok) return null;
+  const { xPct, yPct, widthPct, heightPct } = placement;
+  if (
+    ![xPct, yPct, widthPct, heightPct].every(Number.isFinite) ||
+    widthPct <= 0 || heightPct <= 0 || xPct < 0 || yPct < 0 || xPct + widthPct > 100 || yPct + heightPct > 100
+  ) {
+    return null;
+  }
+  return { id, type: "image", pageIndex, xPct, yPct, widthPct, heightPct, ...image };
 }
 
 export function canResizeElement(element: EditElement): boolean {
