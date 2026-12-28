@@ -215,7 +215,7 @@ try {
   assert(!analyticsPage.includes("Bots & suspected automation"), "Primary Analytics UI must remain Real Audience only.");
   assert(analyticsPage.includes('"real_audience"'), "Analytics page must query the verified Real Audience scope.");
   assert(analyticsPage.includes('label="Tool Opens"'), "Analytics page must display tool opens.");
-  assert(analyticsPage.includes('title="Operation analytics"'), "Analytics page must explain operation analytics.");
+  assert(analyticsPage.includes('title="Processing"'), "Analytics page must explain operation analytics.");
   assert(analyticsPage.includes("server-assigned attempt IDs"), "Operation analytics must describe correlated attempts.");
   assert(analyticsPage.includes("summary!.unfinishedAttempts"), "No-terminal metric must come from correlated unfinished attempts.");
   assert(!analyticsPage.includes("Started minus succeeded, failed and cancelled"), "Operation analytics must not use subtraction reconciliation.");
@@ -319,7 +319,7 @@ try {
   const seoAction = read("app/admin/(protected)/seo/actions.ts");
   assert((seoAction.match(/updateTag\("public-seo-setting"\)/g) ?? []).length === 2, "SEO save and delete must invalidate public SEO overrides immediately.");
   assert(analyticsPage.includes('title="Tool usage"'), "Analytics V2 tool-usage section is missing.");
-  assert(analyticsPage.includes('title="Audience environment"'), "Analytics V2 environment section is missing.");
+  assert(analyticsPage.includes('title="Devices & browsers"'), "Analytics V2 environment section is missing.");
   assert(analyticsPage.includes("Legacy browser analytics are intentionally not substituted"), "Analytics V2 must explain unavailable verified metrics honestly.");
 
   const membersPage = read("app/admin/(protected)/members/page.tsx");
