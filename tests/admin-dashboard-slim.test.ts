@@ -20,8 +20,8 @@ test("Admin B1 dashboard is attention plus exactly four numbers", () => {
   }
   assert.equal((dashboard.match(/<AdminMetricCard/g) ?? []).length, 4);
   assert.match(dashboard, /uniqueVisitors/);
-  assert.match(dashboard, /Unread messages/);
-  assert.match(dashboard, /Critical errors open/);
+  assert.match(dashboard, /unread Inbox message/);
+  assert.match(dashboard, /critical error/);
 
   for (const removed of [
     "Platform status",
@@ -50,7 +50,7 @@ test("Admin B1 dashboard is attention plus exactly four numbers", () => {
 test("Admin B1 dashboard keeps honest unavailable states, never false zeros", () => {
   const dashboard = read("app/admin/(protected)/page.tsx");
 
-  assert.match(dashboard, /will not substitute zeros/);
+  assert.match(dashboard, /No zeros are shown for failed data/);
   assert.match(dashboard, /unreadInbox\.error/);
   assert.match(dashboard, /Inbox count is unavailable/);
   assert.match(dashboard, /errorSummary\.error/);
