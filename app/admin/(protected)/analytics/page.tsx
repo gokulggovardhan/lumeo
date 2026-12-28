@@ -32,7 +32,7 @@ function CollapsedSection({
   children: ReactNode;
 }) {
   return (
-    <details className="rounded-2xl border border-[var(--border-hairline)] bg-[rgba(24,27,23,0.72)] shadow-[0_18px_60px_rgba(0,0,0,0.14)] backdrop-blur-sm">
+    <details className="rounded-2xl border border-[var(--border-hairline)] bg-white shadow-[var(--shadow-sm)]">
       <summary className="cursor-pointer rounded-2xl px-5 py-4 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[rgba(var(--lumeo-aura-rgb),0.2)] sm:px-6">
         <span className="text-sm font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
           {title}
@@ -147,7 +147,7 @@ export default async function AnalyticsPage({
             </select>
           </label>
           <label className="text-xs font-semibold text-[var(--text-secondary)]">
-            Custom start
+            Custom start date
             <input
               type="date"
               name="start"
@@ -157,7 +157,7 @@ export default async function AnalyticsPage({
             />
           </label>
           <label className="text-xs font-semibold text-[var(--text-secondary)]">
-            Custom end
+            Custom end date
             <input
               type="date"
               name="end"
@@ -179,7 +179,7 @@ export default async function AnalyticsPage({
         <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
           <AdminStatusBadge tone="gold">Real Audience</AdminStatusBadge>
           <AdminStatusBadge tone="gold">Selected: {range.label}</AdminStatusBadge>
-          <span>{range.startDate} to {range.endDate}</span>
+          <span>{range.startDate} to {range.endDate} (IST)</span>
           {data?.asOf ? (
             <span>· Last updated {formatAdminDateTime(data.asOf, "medium")}</span>
           ) : null}

@@ -112,3 +112,103 @@ test("no admin usage dilutes --text-subtle with an opacity modifier", () => {
     }
   }
 });
+
+// Owner screenshots 2026-12-28 regression: headings/descriptions were ink
+// on the dark public canvas because the shell used Tailwind
+// bg-[var(--surface-canvas)] (background-color, invalid for a gradient,
+// computed transparent). The admin scope must paint its own canvas, and
+// no admin surface may reintroduce a hard dark panel or light-on-light
+// text left over from the dark console.
+test("admin shell paints its own light canvas at the scope root", () => {
+  const shell = readFileSync(
+    new URL("../components/admin/ControlCenterShell.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.doesNotMatch(shell, /bg-\[var\(--surface-canvas\)\]/);
+  assert.match(adminBlock, /background:\s*var\(--surface-canvas\);/);
+  assert.match(adminBlock, /color:\s*var\(--text-primary\);/);
+  assert.match(adminBlock, /color-scheme:\s*light;/);
+});
+
+test("no admin surface uses hard dark panels or light-on-light text", () => {
+  const roots = ["../app/admin", "../components/admin"];
+  for (const root of roots) {
+    const dir = new URL(`${root}/`, import.meta.url);
+    for (const entry of readdirSync(dir, { recursive: true }) as string[]) {
+      if (!/\.(tsx|ts)$/.test(entry)) continue;
+      const source = readFileSync(new URL(entry, dir), "utf8");
+      assert.doesNotMatch(
+        source,
+        /rgba\((?:24,27,23|8,16,29),/,
+        `${root}/${entry} reintroduces a hard dark panel under ink text`,
+      );
+      assert.doesNotMatch(
+        source,
+        /text-\[#(?:FFD9D9|D7E9DE|E8D8AF|F0C0BC|DDF5E9|CBA052)\]/,
+        `${root}/${entry} reintroduces light-on-light text`,
+      );
+    }
+  }
+});
+
+test("admin primary fills keep ivory button text at AA", () => {
+  const onAccent = hex(resolve("--text-on-accent", true));
+  for (const token of [
+    "--action-primary",
+    "--action-primary-hover",
+    "--emerald-500",
+    "--emerald-600",
+    "--lumeo-seal-500",
+    "--lumeo-seal-600",
+  ]) {
+    const ratio = contrast(onAccent, hex(resolve(token, true)));
+    assert.ok(ratio >= 4.5, `${token} under --text-on-accent: ${ratio.toFixed(2)}:1 < 4.5:1`);
+  }
+});
+
+test("admin chip accent steps meet AA on their tinted backgrounds", () => {
+  const champagne = contrast(
+    hex(resolve("--champagne-400", true)),
+    composite(hex("#c9a667"), 0.18, white),
+  );
+  assert.ok(champagne >= 4.5, `--champagne-400 chip: ${champagne.toFixed(2)}:1 < 4.5:1`);
+  const aura = contrast(
+    hex(resolve("--lumeo-aura-300", true)),
+    composite(hex("#8c9a91"), 0.18, white),
+  );
+  assert.ok(aura >= 4.5, `--lumeo-aura-300 chip: ${aura.toFixed(2)}:1 < 4.5:1`);
+});
+
+test("sidebar nav scrollbar is hidden visually but scrolling remains", () => {
+  const sidebar = readFileSync(
+    new URL("../components/admin/ControlCenterSidebar.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(sidebar, /admin-nav-scroll[^"]*overflow-y-auto/);
+  assert.match(css, /\.admin-nav-scroll\s*\{[^}]*scrollbar-width:\s*none;/);
+  assert.match(css, /\.admin-nav-scroll::-webkit-scrollbar\s*\{[^}]*display:\s*none;/);
+  assert.doesNotMatch(sidebar, />\s*secure\s*</);
+});
+
+test("admin touch targets stay at least 44px and chart bars show keyboard focus", () => {
+  const roots = ["../app/admin", "../components/admin"];
+  for (const root of roots) {
+    const dir = new URL(`${root}/`, import.meta.url);
+    for (const entry of readdirSync(dir, { recursive: true }) as string[]) {
+      if (!/\.(tsx|ts)$/.test(entry)) continue;
+      const source = readFileSync(new URL(entry, dir), "utf8");
+      assert.doesNotMatch(source, /min-h-(?:9|10)\b/, `${root}/${entry} has a sub-44px touch target`);
+    }
+  }
+  const chart = readFileSync(
+    new URL("../components/admin/analytics/AnalyticsTrendChart.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(chart, /focus-visible:ring-2/);
+  assert.doesNotMatch(chart, /focus:outline-none/);
+  const table = readFileSync(
+    new URL("../components/admin/AdminDataTable.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(table, /tabIndex=\{0\}/);
+});

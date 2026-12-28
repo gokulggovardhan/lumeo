@@ -96,7 +96,15 @@ export default async function SettingsPage() {
       <AdminPageHeader
         eyebrow="Owner controls"
         title="Settings"
-        description="Only controls that change live Lumeo behavior are exposed here."
+        description="Only controls that change live Lumeo behavior are exposed here. Backup & Restore is at the bottom of this page."
+        meta={
+          <a
+            href="#backup"
+            className="inline-flex min-h-11 items-center rounded-xl border border-[var(--border-subtle)] bg-white px-4 text-sm font-semibold text-[var(--text-secondary)] hover:border-[var(--border-premium)] hover:text-[var(--text-primary)]"
+          >
+            Backup &amp; Restore ↓
+          </a>
+        }
       />
 
       {canEdit ? (
@@ -216,6 +224,7 @@ export default async function SettingsPage() {
         />
       </AdminSectionCard>
 
+      <div id="backup" className="scroll-mt-24">
       <AdminSectionCard
         title="Backup & Restore"
         description="Admin-managed data only: tool catalog, announcements, SEO overrides and site settings. User documents, passwords and secrets are never included."
@@ -281,9 +290,9 @@ export default async function SettingsPage() {
             <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">
               Stored in the existing Supabase at ₹0. Daily automatic backup
               keeps 7 daily + 12 monthly; manual backups are kept until you
-              delete them. Actual restore is not enabled yet: it waits for
-              synthetic restore proof, then uses preview, type-RESTORE
-              confirmation and a safety snapshot first.
+              delete them. Actual restore is not enabled yet — it needs
+              owner-approved safety gates (preview, type-RESTORE, safety
+              snapshot) first.
             </p>
             {canEdit && storedBackups.available ? (
               <>
@@ -329,6 +338,7 @@ export default async function SettingsPage() {
           </div>
         </div>
       </AdminSectionCard>
+      </div>
     </div>
   );
 }

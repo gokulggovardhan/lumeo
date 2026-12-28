@@ -36,7 +36,7 @@ export function ControlCenterSidebar({
         <BrandLockup tone="dark" markSize="h-9 w-9" />
       </a>
 
-      <div className="mt-7 flex-1 overflow-y-auto pr-1">
+      <div className="admin-nav-scroll mt-7 flex-1 overflow-y-auto">
         <p className="px-3 text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--text-subtle)]">
           Admin Console
         </p>
@@ -104,9 +104,6 @@ export function ControlCenterSidebar({
           <div className="mt-1 flex items-center justify-between gap-3">
             <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--text-accent)]">
               {role}
-            </span>
-            <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-subtle)]">
-              secure
             </span>
           </div>
           <div className="mt-3">

@@ -244,7 +244,7 @@ export default async function ErrorsPage({
         </form>
       </AdminSectionCard>
 
-      <AdminSectionCard title="Error log" description={`Showing ${pageStart}–${pageEnd} of ${logs.data.total} matching records.`}>
+      <AdminSectionCard title="Error log" description={`Showing ${pageStart}–${pageEnd} of ${logs.data.total} matching records. Workflow: Acknowledge, deploy the fix, mark Fix deployed, then Resolve after 24h without recurrence.`}>
         <AdminDataTable
           columns={["Severity", "Message", "Route", "Occurrences", "First seen (IST)", "Last seen (IST)", "Status", canManage ? "Actions" : "" ].filter(Boolean)}
           rows={logs.data.rows.map((log) => {
@@ -255,7 +255,7 @@ export default async function ErrorsPage({
               <details key="message" className="max-w-md">
                 <summary className="cursor-pointer font-semibold text-[var(--text-primary)]">{safeMessage}</summary>
                 {safeStack && (
-                  <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-[rgba(8,16,29,0.58)] p-3 text-xs leading-5 text-[var(--text-muted)]">
+                  <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-[rgba(var(--lumeo-paper-rgb),0.04)] p-3 text-xs leading-5 text-[var(--text-secondary)]">
                     <code>{safeStack}</code>
                   </pre>
                 )}
@@ -283,31 +283,31 @@ export default async function ErrorsPage({
                   {log.status === "open" && (
                     <AdminActionForm action={acknowledgeErrorLog}>
                       <input type="hidden" name="id" value={log.id} />
-                      <AdminSubmitButton variant="secondary" pendingLabel="...">Acknowledge</AdminSubmitButton>
+                      <AdminSubmitButton variant="secondary" pendingLabel="Saving...">Acknowledge</AdminSubmitButton>
                     </AdminActionForm>
                   )}
                   {(log.status === "open" || log.status === "acknowledged") && (
                     <AdminActionForm action={markErrorFixDeployed}>
                       <input type="hidden" name="id" value={log.id} />
-                      <AdminSubmitButton variant="primary" pendingLabel="...">Fix deployed</AdminSubmitButton>
+                      <AdminSubmitButton variant="primary" pendingLabel="Saving...">Fix deployed</AdminSubmitButton>
                     </AdminActionForm>
                   )}
                   {log.status === "fixed_pending_verification" && (
                     <AdminActionForm action={resolveErrorLog}>
                       <input type="hidden" name="id" value={log.id} />
-                      <AdminSubmitButton variant="primary" pendingLabel="...">Resolve after 24h</AdminSubmitButton>
+                      <AdminSubmitButton variant="primary" pendingLabel="Saving...">Resolve after 24h</AdminSubmitButton>
                     </AdminActionForm>
                   )}
                   {log.status !== "ignored" && log.status !== "resolved" && (
                     <AdminActionForm action={ignoreErrorLog}>
                       <input type="hidden" name="id" value={log.id} />
-                      <AdminSubmitButton variant="secondary" pendingLabel="...">Ignore</AdminSubmitButton>
+                      <AdminSubmitButton variant="secondary" pendingLabel="Saving...">Ignore</AdminSubmitButton>
                     </AdminActionForm>
                   )}
                   {log.status !== "open" && (
                     <AdminActionForm action={reopenErrorLog}>
                       <input type="hidden" name="id" value={log.id} />
-                      <AdminSubmitButton variant="secondary" pendingLabel="...">Reopen</AdminSubmitButton>
+                      <AdminSubmitButton variant="secondary" pendingLabel="Saving...">Reopen</AdminSubmitButton>
                     </AdminActionForm>
                   )}
                 </div>,
@@ -320,12 +320,12 @@ export default async function ErrorsPage({
         />
         <div className="mt-4 flex gap-3">
           {page > 1 && (
-            <Link className="rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-sm font-semibold" href={`/admin/errors${buildQuery({ ...carryParams, page: String(page - 1) })}`}>
+            <Link className="inline-flex min-h-11 items-center rounded-xl border border-[var(--border-subtle)] px-4 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]" href={`/admin/errors${buildQuery({ ...carryParams, page: String(page - 1) })}`}>
               Previous
             </Link>
           )}
           {page * PAGE_SIZE < logs.data.total && (
-            <Link className="rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-sm font-semibold" href={`/admin/errors${buildQuery({ ...carryParams, page: String(page + 1) })}`}>
+            <Link className="inline-flex min-h-11 items-center rounded-xl border border-[var(--border-subtle)] px-4 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]" href={`/admin/errors${buildQuery({ ...carryParams, page: String(page + 1) })}`}>
               Next
             </Link>
           )}

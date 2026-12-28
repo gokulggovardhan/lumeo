@@ -164,7 +164,7 @@ export default async function ToolsPage({
 
       <AdminSectionCard
         title="Tool management"
-        description={canEdit ? "Owner and admin roles can update each row as one audited change. Usage shows verified tool-open events for today when analytics is available." : "Analyst access is read-only. Usage shows verified tool-open events for today when analytics is available."}
+        description={canEdit ? "Edit a row, then press Save in that row — the result appears at the bottom. Each save is one audited change. Usage shows verified tool opens for today (IST) when analytics is available." : "Analyst access is read-only. Usage shows verified tool opens for today (IST) when analytics is available."}
       >
         <AdminDataTable
           columns={["Tool", "Category", "Public route", "State", "Maintenance", "Today opens (IST)", "Updated (IST)", "Action"]}
@@ -191,20 +191,20 @@ export default async function ToolsPage({
                 <input type="hidden" form={formId} name="id" value={tool.id} />
                 <ToolIdentity name={tool.name} slug={tool.slug} description={tool.short_description} />
               </div>,
-              <select key="category" form={formId} name="category_id" defaultValue={tool.category_id ?? ""} aria-label={`${tool.name} category`} className="min-h-10 w-full min-w-40 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-input)] px-2 text-base sm:text-xs">
+              <select key="category" form={formId} name="category_id" defaultValue={tool.category_id ?? ""} aria-label={`${tool.name} category`} className="min-h-11 w-full min-w-40 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-input)] px-2 text-base sm:text-xs">
                 <option value="">None</option>{categories.data.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
               </select>,
               <PublicToolLink key="route" route={tool.route} />,
               <div key="state" className="min-w-40 space-y-2">
-                <select form={formId} name="status" defaultValue={tool.status} aria-label={`${tool.name} status`} className="min-h-10 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-input)] px-2 text-base sm:text-xs">
+                <select form={formId} name="status" defaultValue={tool.status} aria-label={`${tool.name} status`} className="min-h-11 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-input)] px-2 text-base sm:text-xs">
                   {TOOL_STATUSES.map((status) => <option key={status} value={status}>{status.replaceAll("_", " ")}</option>)}
                 </select>
-                <label className="flex min-h-8 items-center gap-2 text-xs font-semibold text-[var(--text-secondary)]">
+                <label className="flex min-h-11 items-center gap-2 text-xs font-semibold text-[var(--text-secondary)]">
                   <input type="checkbox" form={formId} name="is_enabled" defaultChecked={tool.is_enabled} className="h-4 w-4" /> Enabled publicly
                 </label>
               </div>,
               <div key="maintenance" className="min-w-52">
-                <input type="text" form={formId} name="maintenance_message" defaultValue={tool.maintenance_message ?? ""} placeholder="Message shown while unavailable" aria-label={`${tool.name} maintenance message`} maxLength={300} className="min-h-10 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-input)] px-2 text-base sm:text-xs" />
+                <input type="text" form={formId} name="maintenance_message" defaultValue={tool.maintenance_message ?? ""} placeholder="Message shown while unavailable" aria-label={`${tool.name} maintenance message`} maxLength={300} className="min-h-11 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-input)] px-2 text-base sm:text-xs" />
                 <p className="mt-2 text-xs text-[var(--text-subtle)]">{maintenance ? "Maintenance active; this message is shown publicly while the tool is blocked." : tool.maintenance_message ? "Saved message; shown only when Maintenance is selected." : "Optional message for the Maintenance state."}</p>
               </div>,
               usageAvailable ? todayOpens(tool.slug) : <span className="text-[var(--text-subtle)]">Unavailable</span>,

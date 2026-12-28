@@ -21,17 +21,17 @@ export function AdminTopbar({
   const live = environment === "production";
 
   return (
-    <header className="hidden min-h-16 items-center justify-between gap-5 border-b border-[var(--border-hairline)] px-6 lg:flex xl:px-8">
+    <header className="hidden min-h-16 items-center justify-between gap-5 border-b border-[var(--border-hairline)] bg-[rgba(255,255,255,0.72)] px-6 backdrop-blur-xl lg:flex xl:px-8">
       <div className="flex min-w-0 items-center gap-3">
         <span
           className={`h-2 w-2 shrink-0 rounded-full ${live ? "bg-[var(--lumeo-seal-400)]" : "bg-[var(--lumeo-gold-400)]"}`}
           aria-hidden="true"
         />
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--text-secondary)]">
             {environmentLabel(environment)} · Cloudflare · IST
           </p>
-          <p className="mt-0.5 truncate font-mono text-[11px] text-[var(--text-subtle)]">
+          <p className="mt-0.5 truncate font-mono text-[11px] font-semibold text-[var(--text-muted)]">
             {revision ? `rev ${revision.slice(0, 12)}` : "revision unavailable"}
           </p>
         </div>

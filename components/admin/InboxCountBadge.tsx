@@ -105,7 +105,7 @@ export function InboxCountBadge() {
   return (
     <span
       aria-label={`${count} unread ${count === 1 ? "message" : "messages"}`}
-      className="ml-auto inline-flex min-w-[1.375rem] items-center justify-center rounded-full bg-[var(--lumeo-seal-500)] px-1.5 py-0.5 text-[10px] font-black leading-none text-[var(--lumeo-paper-50)] shadow-[0_0_0_2px_var(--surface-base)]"
+      className="ml-auto inline-flex min-w-[1.375rem] items-center justify-center rounded-full bg-[var(--lumeo-seal-500)] px-1.5 py-0.5 text-[10px] font-black leading-none text-[var(--text-on-accent)] shadow-[0_0_0_2px_var(--surface-base)]"
     >
       {count > 99 ? "99+" : count}
     </span>

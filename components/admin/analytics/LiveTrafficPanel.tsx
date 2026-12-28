@@ -106,7 +106,7 @@ export function LiveTrafficPanel({
           type="button"
           onClick={() => void refresh()}
           disabled={refreshing}
-          className="inline-flex min-h-10 items-center rounded-xl border border-[var(--border-subtle)] px-3 text-sm font-semibold text-[var(--text-secondary)] hover:border-[var(--border-premium)] hover:text-[var(--text-primary)] disabled:cursor-wait disabled:opacity-60"
+          className="inline-flex min-h-11 items-center rounded-xl border border-[var(--border-subtle)] px-3 text-sm font-semibold text-[var(--text-secondary)] hover:border-[var(--border-premium)] hover:text-[var(--text-primary)] disabled:cursor-wait disabled:opacity-60"
         >
           {refreshing ? "Refreshing…" : "Refresh now"}
         </button>
