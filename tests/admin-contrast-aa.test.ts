@@ -189,3 +189,26 @@ test("sidebar nav scrollbar is hidden visually but scrolling remains", () => {
   assert.match(css, /\.admin-nav-scroll::-webkit-scrollbar\s*\{[^}]*display:\s*none;/);
   assert.doesNotMatch(sidebar, />\s*secure\s*</);
 });
+
+test("admin touch targets stay at least 44px and chart bars show keyboard focus", () => {
+  const roots = ["../app/admin", "../components/admin"];
+  for (const root of roots) {
+    const dir = new URL(`${root}/`, import.meta.url);
+    for (const entry of readdirSync(dir, { recursive: true }) as string[]) {
+      if (!/\.(tsx|ts)$/.test(entry)) continue;
+      const source = readFileSync(new URL(entry, dir), "utf8");
+      assert.doesNotMatch(source, /min-h-(?:9|10)\b/, `${root}/${entry} has a sub-44px touch target`);
+    }
+  }
+  const chart = readFileSync(
+    new URL("../components/admin/analytics/AnalyticsTrendChart.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(chart, /focus-visible:ring-2/);
+  assert.doesNotMatch(chart, /focus:outline-none/);
+  const table = readFileSync(
+    new URL("../components/admin/AdminDataTable.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(table, /tabIndex=\{0\}/);
+});
