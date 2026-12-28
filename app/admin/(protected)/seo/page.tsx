@@ -66,7 +66,7 @@ export default async function SeoPage({
               <Link
                 key={route}
                 href={canEdit ? `/admin/seo?route=${encodeURIComponent(route)}` : "/admin/seo"}
-                className="rounded-full border border-[rgba(var(--ruby-rgb),0.4)] bg-[rgba(var(--ruby-rgb),0.12)] px-3 py-1.5 text-xs font-semibold text-[#FFD9D9] transition hover:border-[rgba(var(--ruby-rgb),0.65)]"
+                className="rounded-full border border-[rgba(var(--ruby-rgb),0.4)] bg-[rgba(var(--ruby-rgb),0.12)] px-3 py-1.5 text-xs font-semibold text-[var(--text-danger)] transition hover:border-[rgba(var(--ruby-rgb),0.65)]"
               >
                 {route}
               </Link>
