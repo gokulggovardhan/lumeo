@@ -9,11 +9,11 @@ test("Admin B2: live poll is slow, visible-only and manually refreshable", () =>
   assert.match(panel, /REFRESH_INTERVAL_MS = 60_000/);
   assert.doesNotMatch(panel, /10_000|every 10 seconds/);
   assert.match(panel, /document\.visibilityState === "visible"/);
-  assert.match(panel, /Auto-refreshes every 60 seconds while this tab is visible/);
-  assert.match(panel, /Refresh now/);
+  assert.match(panel, /auto-refresh 60 sec/);
+  assert.match(panel, />\s*Refresh|"Refresh"|Refresh\}/);
   // Unavailable/stale honesty preserved.
   assert.match(panel, /Showing the last verified snapshot/);
-  assert.match(panel, /Unable to refresh analytics\./);
+  assert.match(panel, /Live hits are unavailable\./);
 });
 
 test("Admin B2: analytics glance first, detail sections collapsed", () => {
@@ -21,16 +21,16 @@ test("Admin B2: analytics glance first, detail sections collapsed", () => {
   // Glance stays expanded: live panel + Real Audience metrics.
   assert.match(page, /<LiveTrafficPanel/);
   assert.match(page, /<AdminSectionCard\s+title="Real Audience"/);
-  assert.match(page, /Verified analytics are unavailable/);
+  assert.match(page, /Analytics Unavailable/);
   // Six detail sections collapsed behind native details/summary.
   assert.equal((page.match(/<CollapsedSection\s+title=/g) ?? []).length, 6);
   for (const title of [
     "Geography",
     "Page performance",
     "Tool usage",
-    "Operation analytics",
-    "Audience environment",
-    "Recent operational activity",
+    "Processing",
+    "Devices & browsers",
+    "Recent tool activity",
   ]) {
     assert.match(page, new RegExp(`<CollapsedSection\\s+title="${title}"`));
   }
