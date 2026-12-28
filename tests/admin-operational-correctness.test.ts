@@ -192,13 +192,13 @@ test("Admin runtime metadata is Cloudflare-native", () => {
 test("Admin database-backed pages distinguish unavailable data from valid empty state", () => {
   const expectations = [
     ["app/admin/(protected)/analytics/activity/page.tsx", "recentEvents.error", "Verified activity is unavailable"],
-    ["app/admin/(protected)/members/page.tsx", "members.error", "Administrator data is unavailable"],
+    ["app/admin/(protected)/members/page.tsx", "members.error", "Administrators Unavailable"],
     ["app/admin/(protected)/seo/page.tsx", "seo.error", "SEO records are unavailable"],
     ["app/admin/(protected)/settings/page.tsx", "settings.error", "Live settings are unavailable"],
     ["app/admin/(protected)/tools/page.tsx", "tools.error || categories.error", "Tool catalog is unavailable"],
     ["app/admin/(protected)/announcements/page.tsx", "announcements.error", "Announcements are unavailable"],
     ["app/admin/(protected)/errors/page.tsx", "summary.error || logs.error", "Error monitoring data is unavailable"],
-    ["app/admin/(protected)/audit/page.tsx", "logs.error", "Audit records are unavailable"],
+    ["app/admin/(protected)/audit/page.tsx", "logs.error", "Audit Unavailable"],
   ] as const;
 
   for (const [path, errorCheck, message] of expectations) {
