@@ -32,11 +32,11 @@ export default async function SeoPage({
         <AdminPageHeader
           eyebrow="Search foundation"
           title="SEO"
-          description="Manage optional SEO overrides. Code defaults keep serving every route."
+          description="Optional overrides. Code defaults serve every route."
         />
         <AdminEmptyState
-          title="SEO records are unavailable"
-          description="Override status cannot be verified, so editing is disabled until the data service recovers. Code defaults keep serving."
+          title="SEO Unavailable"
+          description="Editing is off. Code defaults keep serving."
         />
       </div>
     );
@@ -52,7 +52,7 @@ export default async function SeoPage({
       <AdminPageHeader
         eyebrow="Search foundation"
         title="SEO"
-        description="Code defaults serve every route. A saved record is an optional override for that route only."
+        description="A saved record overrides one route only."
       />
 
       <AdminSectionCard
@@ -71,7 +71,7 @@ export default async function SeoPage({
       </AdminSectionCard>
 
       {canEdit && (
-        <AdminSectionCard title={existing ? `Edit override "${prefillRoute}"` : "Add an override"} description="Optional. Saving replaces this route's code defaults live. Title maximum 70 characters. Description maximum 170 characters.">
+        <AdminSectionCard title={existing ? `Edit override "${prefillRoute}"` : "Add an override"} description="Optional. Saving goes live for this route. Title ≤70, description ≤170 characters.">
           <AdminActionForm action={saveSeoSetting} className="grid gap-4 md:grid-cols-2">
             <label className="block text-sm font-semibold text-[var(--text-primary)]">
               Route
@@ -94,7 +94,7 @@ export default async function SeoPage({
           </AdminActionForm>
         </AdminSectionCard>
       )}
-      <AdminSectionCard title="Overrides" description={canEdit ? "Owner and admin roles can update or delete overrides." : "Analyst access is read-only."}>
+      <AdminSectionCard title="Overrides" description={canEdit ? undefined : "Read-only."}>
         <AdminDataTable
           columns={["Route", "Title", "Description", "Robots", "Updated (IST)", "Action"]}
           rows={seo.data.map((record) => [
