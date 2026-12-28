@@ -292,7 +292,7 @@ test("admin analytics dashboard exposes current range controls and lifecycle met
   const page = readFileSync("app/admin/(protected)/analytics/page.tsx", "utf8");
 
   assert.match(page, /eyebrow="Analytics"/);
-  assert.match(page, /title="Verified traffic analytics"/);
+  assert.match(page, /title="Analytics"/);
   assert.match(page, /Real Audience only/);
   assert.match(page, /title="Date range"/);
   assert.match(page, /name="range"/);
