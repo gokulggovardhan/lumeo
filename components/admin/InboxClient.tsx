@@ -192,7 +192,7 @@ export function InboxClient({
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search loaded messages..."
-              className="min-h-10 w-full rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-input)] py-2 pl-9 pr-3 text-base text-[var(--lumeo-paper-50)] sm:text-sm outline-none placeholder:text-[var(--lumeo-paper-600)] focus:border-[var(--border-focus)]"
+              className="min-h-11 w-full rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-input)] py-2 pl-9 pr-3 text-base text-[var(--lumeo-paper-50)] sm:text-sm outline-none placeholder:text-[var(--lumeo-paper-600)] focus:border-[var(--border-focus)]"
             />
           </div>
           <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
@@ -201,7 +201,7 @@ export function InboxClient({
               <select
                 value={typeFilter}
                 onChange={(event) => setTypeFilter(event.target.value as InboxTypeFilter)}
-                className="mt-1 min-h-10 w-full rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-input)] px-2 text-base font-semibold text-[var(--lumeo-paper-50)] sm:text-xs"
+                className="mt-1 min-h-11 w-full rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-input)] px-2 text-base font-semibold text-[var(--lumeo-paper-50)] sm:text-xs"
               >
                 <option value="all">All</option>
                 <option value="Query">Queries</option>
@@ -213,7 +213,7 @@ export function InboxClient({
               <select
                 value={readFilter}
                 onChange={(event) => setReadFilter(event.target.value as InboxReadFilter)}
-                className="mt-1 min-h-10 w-full rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-input)] px-2 text-base font-semibold text-[var(--lumeo-paper-50)] sm:text-xs"
+                className="mt-1 min-h-11 w-full rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-input)] px-2 text-base font-semibold text-[var(--lumeo-paper-50)] sm:text-xs"
               >
                 <option value="all">All</option>
                 <option value="unread">Unread</option>
@@ -225,7 +225,7 @@ export function InboxClient({
               <select
                 value={sortOrder}
                 onChange={(event) => setSortOrder(event.target.value as InboxSortOrder)}
-                className="mt-1 min-h-10 w-full rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-input)] px-2 text-base font-semibold text-[var(--lumeo-paper-50)] sm:text-xs"
+                className="mt-1 min-h-11 w-full rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-input)] px-2 text-base font-semibold text-[var(--lumeo-paper-50)] sm:text-xs"
               >
                 <option value="newest">Newest</option>
                 <option value="oldest">Oldest</option>
@@ -294,7 +294,7 @@ export function InboxClient({
               type="button"
               onClick={loadMore}
               disabled={loadingMore}
-              className="flex min-h-10 w-full items-center justify-center gap-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] text-sm font-semibold text-[var(--lumeo-paper-200)] transition hover:border-[var(--border-premium)] disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] text-sm font-semibold text-[var(--lumeo-paper-200)] transition hover:border-[var(--border-premium)] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loadingMore ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
               {loadingMore ? "Loading..." : "Load more"}
@@ -328,7 +328,7 @@ export function InboxClient({
               <button
                 type="button"
                 onClick={() => void updateReadState(selected, !selected.is_read)}
-                className="inline-flex min-h-9 items-center gap-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] px-3 text-xs font-semibold text-[var(--text-secondary)] transition hover:border-[var(--border-premium)] hover:text-[var(--text-primary)]"
+                className="inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] px-3 text-xs font-semibold text-[var(--text-secondary)] transition hover:border-[var(--border-premium)] hover:text-[var(--text-primary)]"
               >
                 {selected.is_read ? <Mail className="h-3.5 w-3.5" aria-hidden="true" /> : <MailOpen className="h-3.5 w-3.5" aria-hidden="true" />}
                 Mark {selected.is_read ? "unread" : "read"}
@@ -339,7 +339,7 @@ export function InboxClient({
                   onClick={() => handleDelete(selected)}
                   disabled={deleting}
                   aria-label="Delete message"
-                  className="inline-flex min-h-9 items-center gap-2 rounded-[var(--radius-md)] border border-[var(--border-danger)] px-3 text-xs font-semibold text-[var(--text-danger)] transition hover:bg-[var(--surface-danger)] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-md)] border border-[var(--border-danger)] px-3 text-xs font-semibold text-[var(--text-danger)] transition hover:bg-[var(--surface-danger)] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   Delete
