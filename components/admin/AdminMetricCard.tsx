@@ -20,7 +20,7 @@ export function AdminMetricCard({
   }[tone];
 
   return (
-    <div className="h-full rounded-2xl border border-[var(--border-hairline)] bg-white p-4 shadow-[var(--shadow-sm)] transition hover:border-[var(--border-subtle)] sm:p-5">
+    <div className="h-full rounded-2xl border border-[var(--border-hairline)] bg-white p-4 shadow-[var(--shadow-sm)] transition hover:border-[var(--border-subtle)]">
       <div className="flex items-center gap-2">
         <span className={`h-1.5 w-1.5 rounded-full ${toneClass}`} aria-hidden="true" />
         <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--text-subtle)]">
@@ -44,7 +44,7 @@ export function AdminMetricCard({
           </span>
         ) : null}
       </div>
-      <p className="mt-3 text-2xl font-semibold tracking-[-0.03em] text-[var(--text-primary)] [font-variant-numeric:tabular-nums] sm:text-[1.75rem]">
+      <p className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-[var(--text-primary)] [font-variant-numeric:tabular-nums] sm:text-[1.75rem]">
         {value}
       </p>
       <p className="mt-1.5 text-xs leading-5 text-[var(--text-muted)]">{detail}</p>
