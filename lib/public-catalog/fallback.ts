@@ -43,6 +43,12 @@ const categoryMap: Record<string, Omit<PublicToolCategory, "tools">> = {
     description: "Edit, sign, and add page details to PDF documents.",
     sortOrder: 50,
   },
+  "image-tools": {
+    slug: "image-tools",
+    name: "Image Tools",
+    description: "Convert and prepare image files in your browser.",
+    sortOrder: 60,
+  },
 };
 
 const toolCategory: Record<string, string> = {
@@ -53,7 +59,7 @@ const toolCategory: Record<string, string> = {
   "jpg-to-pdf": "convert-to-pdf",
   "word-to-pdf": "convert-to-pdf",
   "html-to-pdf": "convert-to-pdf",
-  "heic-to-jpeg": "convert-to-pdf",
+  "heic-to-jpeg": "image-tools",
   "pdf-to-jpg": "convert-from-pdf",
   "pdf-to-word": "convert-from-pdf",
   "extract-text": "convert-from-pdf",
