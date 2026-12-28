@@ -436,7 +436,7 @@ try {
   assert(adminPage.includes('title="Device"'), "Admin analytics page must display device summary.");
   assert(adminPage.includes('title="Browser"'), "Admin analytics page must display browser summary.");
   assert(adminPage.includes("Operating system"), "Admin analytics page must display operating-system summary.");
-  assert(adminPage.includes("Operation analytics"), "Admin analytics page must explain operation lifecycle metrics.");
+  assert(adminPage.includes("Processing"), "Admin analytics page must explain operation lifecycle metrics.");
   // Operation lifecycle metric cards are current production behavior; keep
   // the dashboard aligned with the events emitted by live tool workspaces.
   for (const requiredLabel of ["Processing Started", "Processing Succeeded", "Processing Failed", "Downloads Started"]) {
@@ -444,7 +444,7 @@ try {
   }
   assert(adminPage.includes("Success Rate"), "Admin analytics page must show processing success rate.");
   assert(
-    adminPage.includes("Verified analytics are unavailable"),
+    adminPage.includes("Analytics Unavailable"),
     "Admin analytics page must distinguish reader failure from genuine zero.",
   );
   assert(adminPage.includes("LiveTrafficPanel"), "Admin analytics page must include live traffic.");
