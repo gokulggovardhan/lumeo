@@ -77,8 +77,9 @@ function run(root: string, out: string, reportOnly: boolean) {
     const stdout = execFileSync(process.execPath,
       [script, ...(reportOnly ? ["--report-only"] : []), root, out], { encoding: "utf8" });
     return { code: 0, stdout };
-  } catch (error: any) {
-    return { code: error.status, stdout: String(error.stdout ?? "") + String(error.stderr ?? "") };
+  } catch (error) {
+    const e = error as { status?: number; stdout?: unknown; stderr?: unknown };
+    return { code: e.status ?? 1, stdout: String(e.stdout ?? "") + String(e.stderr ?? "") };
   }
 }
 
@@ -86,21 +87,25 @@ test("report-only records the 4 MPL blockers and dev exclusions with reasons", (
   const root = fixture();
   const out = join(root, "artifacts/notices");
   assert.equal(run(root, out, true).code, 0);
-  const census = JSON.parse(readFileSync(join(out, "census.json"), "utf8"));
+  type Entry = { name: string; reason?: string; licenceFiles?: string[] };
+  const census = JSON.parse(readFileSync(join(out, "census.json"), "utf8")) as {
+    status: string; blockers: { kind: string; name: string }[];
+    included: Entry[]; excluded: Entry[];
+  };
   assert.equal(census.status, "incomplete-pending");
-  const blocked = census.blockers.filter((b: any) => b.kind === "unreviewed-special-licence")
-    .map((b: any) => b.name).sort();
+  const blocked = census.blockers.filter((b) => b.kind === "unreviewed-special-licence")
+    .map((b) => b.name).sort();
   assert.deepEqual(blocked, ["@resvg/resvg-wasm", "@vercel/og", "lightningcss", "satori"]);
   for (const name of blocked) {
-    assert.ok(!census.included.some((p: any) => p.name === name), `${name} not silently included`);
-    assert.ok(!census.excluded.some((p: any) => p.name === name), `${name} not silently excluded`);
+    assert.ok(!census.included.some((p) => p.name === name), `${name} not silently included`);
+    assert.ok(!census.excluded.some((p) => p.name === name), `${name} not silently excluded`);
   }
-  const dev = census.excluded.find((p: any) => p.name === "dev-pkg");
-  const devOpt = census.excluded.find((p: any) => p.name === "dev-opt-pkg");
-  assert.match(dev.reason, /^dev:/);
-  assert.match(devOpt.reason, /^devOptional:/);
-  const mit = census.included.find((p: any) => p.name === "mit-pkg");
-  assert.deepEqual(mit.licenceFiles, ["LICENSE", "standard_fonts/LICENSE_FOXIT"]);
+  const dev = census.excluded.find((p) => p.name === "dev-pkg");
+  const devOpt = census.excluded.find((p) => p.name === "dev-opt-pkg");
+  assert.match(dev?.reason ?? "", /^dev:/);
+  assert.match(devOpt?.reason ?? "", /^devOptional:/);
+  const mit = census.included.find((p) => p.name === "mit-pkg");
+  assert.deepEqual(mit?.licenceFiles, ["LICENSE", "standard_fonts/LICENSE_FOXIT"]);
   assert.match(readFileSync(join(out, "notices-draft-incomplete.txt"), "utf8"), /DO NOT SHIP/);
 });
 
