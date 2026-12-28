@@ -2,7 +2,7 @@
 
 // components/pdf/edit/EditElementView.tsx
 //
-// One placed element (text/shape/whiteout/ink) on the edit stage. Adapted
+// One placed element (text/shape/whiteout/ink/image) on the edit stage. Adapted
 // from components/pdf/sign/PlacedElementView.tsx's drag/resize pointer math,
 // extended to 2D resize (both width and height, since a rectangle needs
 // both dimensions -- PlacedElementView's text-like branch only ever resized
@@ -324,10 +324,15 @@ function EditElementViewImpl({
             textDecoration: element.underline ? "underline" : "none",
           }}
         />
-      ) : element.type === "ink" ? (
+      ) : element.type === "ink" || element.type === "image" ? (
         <div className={`h-full w-full rounded-sm ${selected ? "ring-2 ring-[var(--lumeo-gold)]" : ""}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={element.pngDataUrl} alt="Ink stroke" className="h-full w-full select-none" draggable={false} />
+          <img
+            src={element.type === "ink" ? element.pngDataUrl : element.dataUrl}
+            alt={element.type === "ink" ? "Ink stroke" : "Placed image"}
+            className="h-full w-full select-none"
+            draggable={false}
+          />
         </div>
       ) : element.type === "whiteout" ? (
         // Phase 11: semi-transparent WHILE selected/being positioned (so the
