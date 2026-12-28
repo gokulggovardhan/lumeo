@@ -1385,6 +1385,7 @@ a:active {
    * rendered). The scope itself now paints the canvas and ink colour, so
    * no utility class can silently drop it again. */
   color-scheme: light;
+  overflow-x: clip;
   background: var(--surface-canvas);
   color: var(--text-primary);
   /* Accent steps that carry text on the white console: the public
