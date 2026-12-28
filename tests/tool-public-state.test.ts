@@ -134,7 +134,7 @@ test("every enabled coming-soon tool can surface on the homepage even outside th
 
 test("Admin Tools explains the effective public state and counts maintenance by state", () => {
   const source = readFileSync("app/admin/(protected)/tools/page.tsx", "utf8");
-  assert.match(source, /Public state policy/);
+  assert.match(source, /What visitors see/);
   assert.match(source, /Disabled always wins and fails closed/);
   assert.match(source, /Listed and usable, with a Beta label/);
   assert.match(source, /Listed but blocked, with Coming Soon shown publicly/);
