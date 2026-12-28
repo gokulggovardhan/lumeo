@@ -61,13 +61,17 @@ test("live Admin analytics remains verified, private and page-view based", () =>
 
   assert.match(panel, /REFRESH_INTERVAL_MS = 60_000/);
   assert.match(panel, /Hits · 60 sec/);
-  assert.match(panel, /Active Visitors/);
-  assert.match(panel, /Active Sessions/);
+  assert.match(panel, /Visitors · 5 min/);
+  assert.match(panel, /Sessions · 5 min/);
   assert.match(panel, /Recent hits/);
-  assert.match(panel, /Near-real-time Real Audience page views/);
+  assert.match(panel, /Real Hits · Live/);
+  assert.match(panel, /Live · updated/);
+  assert.match(panel, /Unavailable/);
+  assert.match(panel, /No hits in the last 30 minutes/);
+  assert.match(panel, /Last hit/);
   assert.doesNotMatch(panel, /Lumeo synthetic tests|Bots & suspected automation|All verified traffic/);
   assert.match(panel, /Unknown Location/);
-  assert.match(panel, /No IP address or visitor\/session identifier is displayed/);
+  assert.match(panel, /No IP or visitor ID shown/);
 
   assert.match(page, /LiveTrafficPanel/);
   assert.match(page, /getVerifiedLiveTraffic/);
@@ -84,6 +88,6 @@ test("live traffic keeps hit semantics separate from raw requests", () => {
   );
 
   assert.match(migration, /where event_name = 'page_view'/);
-  assert.match(panel, /Verified Page Views in the rolling last 60 seconds/);
+  assert.match(panel, /Hits · 60 sec/);
   assert.doesNotMatch(panel, /HTTP requests|request hits|static requests/i);
 });
