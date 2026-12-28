@@ -32,7 +32,7 @@ function CollapsedSection({
   children: ReactNode;
 }) {
   return (
-    <details className="rounded-2xl border border-[var(--border-hairline)] bg-[rgba(24,27,23,0.72)] shadow-[0_18px_60px_rgba(0,0,0,0.14)] backdrop-blur-sm">
+    <details className="rounded-2xl border border-[var(--border-hairline)] bg-white shadow-[var(--shadow-sm)]">
       <summary className="cursor-pointer rounded-2xl px-5 py-4 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[rgba(var(--lumeo-aura-rgb),0.2)] sm:px-6">
         <span className="text-sm font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
           {title}
