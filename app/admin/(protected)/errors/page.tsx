@@ -92,7 +92,7 @@ export default async function ErrorsPage({
   if (!canViewErrors(admin.role)) {
     return (
       <div className="space-y-7">
-        <AdminPageHeader eyebrow="Operations" title="Errors" description="Client and server error monitoring." />
+        <AdminPageHeader eyebrow="Operations" title="Errors" description="App errors, grouped by route and message." />
         <AdminEmptyState title="No access" description="Your role does not have permission to view this page." />
       </div>
     );
@@ -123,8 +123,8 @@ export default async function ErrorsPage({
           description="Client and server error monitoring."
         />
         <AdminEmptyState
-          title="Error monitoring data is unavailable"
-          description="Error counts or log rows could not be verified. No zero-state metrics are shown until the data service recovers."
+          title="Errors Unavailable"
+          description="No zero counts are shown for failed data."
         />
       </div>
     );
@@ -146,19 +146,19 @@ export default async function ErrorsPage({
       <AdminPageHeader
         eyebrow="Operations"
         title="Errors"
-        description="Client and server errors captured across the app, deduplicated by route and message."
+        description="Grouped by route and message. Fix, deploy, verify."
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-        <AdminMetricCard label="Open" value={summary.data.openCount} detail="Open, acknowledged, or still verifying." tone="warning" />
-        <AdminMetricCard label="Critical (open)" value={summary.data.criticalOpenCount} detail="Highest severity, not yet verified resolved." tone="danger" />
-        <AdminMetricCard label="Verifying" value={summary.data.verifyingCount} detail="Fix deployed; waiting for the recurrence-free window." tone="warning" />
-        <AdminMetricCard label="Verified resolved" value={summary.data.verifiedResolvedCount} detail="Fix passed the recurrence-free production window." tone="success" />
-        <AdminMetricCard label="Legacy resolved" value={summary.data.legacyResolvedCount} detail="Historical manual resolutions from before fix verification existed." tone="neutral" />
-        <AdminMetricCard label="Total occurrences" value={summary.data.totalOccurrences} detail="Across all logged errors, all time." tone="neutral" />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
+        <AdminMetricCard label="Open" value={summary.data.openCount} detail="Not yet verified fixed." tone="warning" />
+        <AdminMetricCard label="Critical (open)" value={summary.data.criticalOpenCount} detail="Highest severity, open." tone="danger" />
+        <AdminMetricCard label="Verifying" value={summary.data.verifyingCount} detail="Fix live, waiting 24h clean." tone="warning" />
+        <AdminMetricCard label="Verified resolved" value={summary.data.verifiedResolvedCount} detail="Passed 24h clean." tone="success" />
+        <AdminMetricCard label="Legacy resolved" value={summary.data.legacyResolvedCount} detail="Resolved before verification existed." tone="neutral" />
+        <AdminMetricCard label="Occurrences" value={summary.data.totalOccurrences} detail="All errors, all time." tone="neutral" />
       </div>
 
-      <AdminSectionCard title="Filters" description="Narrow verified error records without exposing raw diagnostics.">
+      <AdminSectionCard title="Filters">
         <form method="get" className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <label className="block text-sm font-semibold text-[var(--text-primary)]">
             Message contains
@@ -316,7 +316,7 @@ export default async function ErrorsPage({
 
             return cells;
           })}
-          empty={<AdminEmptyState title="No errors logged" description="Errors will appear here as they're captured across the app, or try clearing your filters." />}
+          empty={<AdminEmptyState title="No errors logged" description="Clear filters, or wait for new errors." />}
         />
         <div className="mt-4 flex gap-3">
           {page > 1 && (
