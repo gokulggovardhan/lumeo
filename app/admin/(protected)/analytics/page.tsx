@@ -101,11 +101,11 @@ export default async function AnalyticsPage({
   );
 
   return (
-    <div className="min-w-0 max-w-full space-y-7">
+    <div className="min-w-0 max-w-full space-y-5">
       <AdminPageHeader
         eyebrow="Analytics"
-        title="Verified traffic analytics"
-        description="Real Audience only: live hits, verified visitors, sessions, page views, tool usage and approximate Cloudflare network geography."
+        title="Analytics"
+        description="Real Audience only. Live hits first."
         meta={
           <Link
             href="/admin/analytics/activity"
@@ -126,7 +126,7 @@ export default async function AnalyticsPage({
 
       <AdminSectionCard
         title="Date range"
-        description="All non-live analytics below use the same IST calendar-day boundaries. Live Traffic always keeps its rolling realtime windows."
+        description="Below: IST days. Live hits stay realtime."
       >
         <form
           action="/admin/analytics"
@@ -147,7 +147,7 @@ export default async function AnalyticsPage({
             </select>
           </label>
           <label className="text-xs font-semibold text-[var(--text-secondary)]">
-            Custom start date
+            Start
             <input
               type="date"
               name="start"
@@ -157,7 +157,7 @@ export default async function AnalyticsPage({
             />
           </label>
           <label className="text-xs font-semibold text-[var(--text-secondary)]">
-            Custom end date
+            End
             <input
               type="date"
               name="end"
@@ -194,8 +194,8 @@ export default async function AnalyticsPage({
 
       {unavailable ? (
         <AdminEmptyState
-          title="Verified analytics are unavailable"
-          description="Unable to refresh analytics. Legacy browser analytics are intentionally not substituted."
+          title="Analytics Unavailable"
+          description="No substitute data is shown."
         />
       ) : (
         <>
@@ -211,35 +211,35 @@ export default async function AnalyticsPage({
 
           <AdminSectionCard
             title="Real Audience"
-            description="Verified people and browsing activity for the selected range."
+            description="Selected range."
           >
             <section
               aria-label="Real Audience metrics"
-              className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
+              className="grid grid-cols-2 gap-3 xl:grid-cols-4"
             >
               <AdminMetricCard
-                label="Unique Visitors"
+                label="Visitors"
                 value={summary!.uniqueVisitors}
-                detail="Distinct verified visitor pseudonyms with page views."
+                detail="People who viewed a page."
                 definition="A privacy-safe persistent first-party pseudonym counted once in the selected range when it has a verified page view."
                 tone="success"
               />
               <AdminMetricCard
                 label="Sessions"
                 value={summary!.sessions}
-                detail="Distinct verified 30-minute browsing sessions."
+                detail="30-minute visits."
                 definition="A privacy-safe first-party session pseudonym. The session cookie expires after 30 minutes."
               />
               <AdminMetricCard
-                label="Page Views"
+                label="Page views"
                 value={summary!.pageViews}
-                detail="Verified Real Audience page-view events."
+                detail="Real Audience hits."
                 tone="gold"
               />
               <AdminMetricCard
-                label="Tool Opens"
+                label="Tool opens"
                 value={summary!.toolOpens}
-                detail="Verified tool workspace opens."
+                detail="Workspaces opened."
                 definition="A verified tool_opened event. Opening a tool is separate from successfully completing processing."
               />
             </section>
@@ -247,8 +247,8 @@ export default async function AnalyticsPage({
             {noPageViews ? (
               <div className="mt-4">
                 <AdminEmptyState
-                  title="No verified page views in this period"
-                  description="This is a genuine zero for Real Audience."
+                  title="No page views"
+                  description="A genuine zero."
                 />
               </div>
             ) : null}
@@ -266,7 +266,7 @@ export default async function AnalyticsPage({
 
           <CollapsedSection
             title="Geography"
-            description="Approximate Cloudflare network geography for verified page views only. No GPS, exact coordinates or addresses. Countries, regions and cities each show the top 12."
+            description="Approximate place only, top 12 each. No GPS or address."
           >
             <div className="grid gap-5 xl:grid-cols-[minmax(16rem,0.55fr)_minmax(0,1.45fr)]">
               <div className="rounded-xl border border-[var(--border-hairline)] p-4">
@@ -342,7 +342,7 @@ export default async function AnalyticsPage({
 
           <CollapsedSection
             title="Page performance"
-            description="Top 25 pages by verified Real Audience page views for the selected range."
+            description="Top 25 pages by page views."
           >
             <AdminDataTable
               columns={["Page", "Page views", "Visitors", "Sessions"]}
@@ -355,7 +355,7 @@ export default async function AnalyticsPage({
               empty={
                 <AdminEmptyState
                   title="No verified page views in this period"
-                  description="Page performance will appear when Real Audience page views are recorded."
+                  description="Pages appear after the first hit."
                 />
               }
             />
@@ -363,7 +363,7 @@ export default async function AnalyticsPage({
 
           <CollapsedSection
             title="Tool usage"
-            description="Tool opening and successful processing remain separate business actions. Each list shows the top 15 tools; tools outside the top 15 are not shown, which does not mean zero."
+            description="Opens and success are separate. Outside top 15 is not zero."
           >
             <div className="grid gap-4 lg:grid-cols-2">
               <AnalyticsBarList
@@ -386,54 +386,54 @@ export default async function AnalyticsPage({
           </CollapsedSection>
 
           <CollapsedSection
-            title="Operation analytics"
-            description="Processing metrics use correlated server-assigned attempt IDs. Historical uncorrelated events are excluded."
+            title="Processing"
+            description="Correlated attempts only (server-assigned attempt IDs)."
           >
-            <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
               <AdminMetricCard
-                label="Processing Started"
+                label="Started"
                 value={summary!.processingStarted}
-                detail="Correlated processing attempts started in this range."
+                detail="Attempts started."
               />
               <AdminMetricCard
-                label="Processing Succeeded"
+                label="Succeeded"
                 value={summary!.processingSucceeded}
-                detail="Correlated attempts with a success terminal event."
+                detail="Finished successfully."
                 tone="success"
               />
               <AdminMetricCard
-                label="Processing Failed"
+                label="Failed"
                 value={summary!.processingFailed}
-                detail="Correlated attempts with a failure terminal event."
+                detail="Finished with failure."
                 tone={summary!.processingFailed ? "danger" : "neutral"}
               />
               <AdminMetricCard
-                label="Processing Cancelled"
+                label="Cancelled"
                 value={summary!.processingCancelled}
-                detail="Correlated attempts explicitly cancelled."
+                detail="Cancelled by the user."
               />
               <AdminMetricCard
                 label="No terminal event"
                 value={summary!.unfinishedAttempts}
-                detail="Started attempts with no correlated terminal event in this range."
+                detail="Started, no finish recorded."
                 tone={summary!.unfinishedAttempts ? "warning" : "neutral"}
               />
               <AdminMetricCard
-                label="Success Rate"
+                label="Success rate"
                 value={successRate === null ? "N/A" : `${successRate}%`}
                 detail="Succeeded ÷ (succeeded + failed)."
                 definition="Calculated only from correlated succeeded and failed attempts. Cancelled and unfinished attempts are not included."
                 tone="gold"
               />
               <AdminMetricCard
-                label="Downloads Started"
+                label="Downloads"
                 value={summary!.downloadsStarted}
-                detail="Verified output download initiations."
+                detail="Downloads started."
               />
               <AdminMetricCard
-                label="Average Duration"
+                label="Avg. duration"
                 value={formatDuration(summary!.averageSuccessfulDurationMs)}
-                detail="Correlated successful processing attempts only."
+                detail="Successful attempts only."
               />
             </section>
 
@@ -475,8 +475,8 @@ export default async function AnalyticsPage({
           </CollapsedSection>
 
           <CollapsedSection
-            title="Audience environment"
-            description="Each verified visitor is assigned once per dimension using their latest page-view environment in the selected range."
+            title="Devices & browsers"
+            description="One latest value per visitor."
           >
             {!data.integrity.environmentReconciles ? (
               <p className="mb-4 rounded-xl border border-[rgba(var(--lumeo-gold-rgb),0.28)] bg-[rgba(var(--lumeo-gold-rgb),0.08)] px-3 py-2 text-sm text-[var(--text-secondary)]">
@@ -510,18 +510,18 @@ export default async function AnalyticsPage({
               />
             </div>
             <p className="mt-3 text-xs text-[var(--text-muted)]">
-              Each dimension reconciles to {summary!.uniqueVisitors} verified unique visitors.
+              Each list totals {summary!.uniqueVisitors} visitors.
             </p>
           </CollapsedSection>
 
           <CollapsedSection
-            title="Recent operational activity"
-            description="Latest 40 verified tool and processing events. Ordinary page views stay in Live Traffic and are not repeated here."
+            title="Recent tool activity"
+            description="Latest 40 tool/processing events. Page views stay in Real Hits."
           >
             {recent.error ? (
               <AdminEmptyState
-                title="Recent operational activity is unavailable"
-                description="The selected-range aggregate above remains valid."
+                title="Recent activity Unavailable"
+                description="Totals above are still valid."
               />
             ) : (
               <AdminDataTable
@@ -539,8 +539,8 @@ export default async function AnalyticsPage({
                 ])}
                 empty={
                   <AdminEmptyState
-                    title="No recent operational activity"
-                    description="Tool and processing events will appear here when they occur."
+                    title="No tool activity yet"
+                    description="Events appear here as they happen."
                   />
                 }
               />
@@ -549,7 +549,7 @@ export default async function AnalyticsPage({
 
           <details className="rounded-2xl border border-[var(--border-hairline)] bg-[rgba(var(--lumeo-paper-rgb),0.018)]">
             <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-[var(--text-secondary)]">
-              Data integrity / diagnostics
+              Data checks
             </summary>
             <div className="border-t border-[var(--border-hairline)] px-4 py-4">
               <dl className="grid gap-4 text-sm sm:grid-cols-2 xl:grid-cols-4">
