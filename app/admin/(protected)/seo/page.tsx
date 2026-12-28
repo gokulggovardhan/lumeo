@@ -32,17 +32,18 @@ export default async function SeoPage({
         <AdminPageHeader
           eyebrow="Search foundation"
           title="SEO"
-          description="Manage route SEO records in the database."
+          description="Manage optional SEO overrides. Code defaults keep serving every route."
         />
         <AdminEmptyState
           title="SEO records are unavailable"
-          description="Coverage cannot be verified, so editing is disabled until the data service recovers."
+          description="Override status cannot be verified, so editing is disabled until the data service recovers. Code defaults keep serving."
         />
       </div>
     );
   }
-  const configuredRoutes = new Set(seo.data.map((record) => record.route));
-  const missingRoutes = publicRoutes.filter((route) => !configuredRoutes.has(route));
+  const overrideRoutes = new Set(seo.data.map((record) => record.route));
+  const overrideCount = publicRoutes.filter((route) => overrideRoutes.has(route)).length;
+  const defaultCount = publicRoutes.length - overrideCount;
   const prefillRoute = params.route && publicRoutes.includes(params.route) ? params.route : "/";
   const existing = seo.data.find((record) => record.route === prefillRoute);
 
@@ -51,39 +52,33 @@ export default async function SeoPage({
       <AdminPageHeader
         eyebrow="Search foundation"
         title="SEO"
-        description="Manage route SEO records in the database. Saved records override each route's default title, description, and social preview live."
+        description="Code defaults serve every route. A saved record is an optional override for that route only."
       />
 
       <AdminSectionCard
-        title={`Route coverage — ${publicRoutes.length - missingRoutes.length}/${publicRoutes.length} configured`}
-        description={missingRoutes.length === 0 ? "Every known public route has an SEO record." : "Routes below have no SEO record yet."}
+        title={`SEO truth — ${overrideCount} override${overrideCount === 1 ? "" : "s"} · ${defaultCount}/${publicRoutes.length} on code defaults`}
+        description={
+          overrideCount === 0
+            ? "No database overrides. Every route serves its complete code-default title, description, and social preview — nothing is missing."
+            : "Routes without an override serve their complete code defaults. Add an override only to change a route."
+        }
       >
-        {missingRoutes.length === 0 ? (
-          <AdminEmptyState title="Full coverage" description="Every known public route has an SEO record." />
-        ) : (
-          <div className="flex flex-wrap gap-2">
-            {missingRoutes.map((route) => (
-              <Link
-                key={route}
-                href={canEdit ? `/admin/seo?route=${encodeURIComponent(route)}` : "/admin/seo"}
-                className="rounded-full border border-[rgba(var(--ruby-rgb),0.4)] bg-[rgba(var(--ruby-rgb),0.12)] px-3 py-1.5 text-xs font-semibold text-[var(--text-danger)] transition hover:border-[rgba(var(--ruby-rgb),0.65)]"
-              >
-                {route}
-              </Link>
-            ))}
-          </div>
-        )}
+        <p className="text-sm text-[var(--text-secondary)]">
+          {canEdit
+            ? "Pick a route below to add or edit its override. Deleting an override returns that route to its code defaults."
+            : "Analyst access is read-only. Existing overrides are listed below."}
+        </p>
       </AdminSectionCard>
 
       {canEdit && (
-        <AdminSectionCard title={existing ? `Edit "${prefillRoute}"` : "Route SEO record"} description="Title maximum 70 characters. Description maximum 170 characters.">
+        <AdminSectionCard title={existing ? `Edit override "${prefillRoute}"` : "Add an override"} description="Optional. Saving replaces this route's code defaults live. Title maximum 70 characters. Description maximum 170 characters.">
           <AdminActionForm action={saveSeoSetting} className="grid gap-4 md:grid-cols-2">
             <label className="block text-sm font-semibold text-[var(--text-primary)]">
               Route
               <select name="route" defaultValue={prefillRoute} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3 text-base sm:text-sm">
                 {publicRoutes.map((route) => (
                   <option key={route} value={route}>
-                    {route} {configuredRoutes.has(route) ? "" : "— missing"}
+                    {route} {overrideRoutes.has(route) ? "— override" : "— code default"}
                   </option>
                 ))}
               </select>
@@ -95,11 +90,11 @@ export default async function SeoPage({
             <AdminFormField label="Open Graph description" name="open_graph_description" defaultValue={existing?.open_graph_description ?? ""} />
             <label className="flex min-h-11 items-center gap-3 text-sm font-semibold text-[var(--text-primary)]"><input type="checkbox" name="robots_index" defaultChecked={existing?.robots_index ?? true} className="h-4 w-4" />Index</label>
             <label className="flex min-h-11 items-center gap-3 text-sm font-semibold text-[var(--text-primary)]"><input type="checkbox" name="robots_follow" defaultChecked={existing?.robots_follow ?? true} className="h-4 w-4" />Follow</label>
-            <div className="md:col-span-2"><AdminSubmitButton pendingLabel="Saving SEO...">Save SEO record</AdminSubmitButton></div>
+            <div className="md:col-span-2"><AdminSubmitButton pendingLabel="Saving override...">Save override</AdminSubmitButton></div>
           </AdminActionForm>
         </AdminSectionCard>
       )}
-      <AdminSectionCard title="Route records" description={canEdit ? "Owner and admin roles can update or delete SEO records." : "Analyst access is read-only."}>
+      <AdminSectionCard title="Overrides" description={canEdit ? "Owner and admin roles can update or delete overrides." : "Analyst access is read-only."}>
         <AdminDataTable
           columns={["Route", "Title", "Description", "Robots", "Updated (IST)", "Action"]}
           rows={seo.data.map((record) => [
@@ -121,7 +116,7 @@ export default async function SeoPage({
                   <AdminSubmitButton
                     variant="secondary"
                     pendingLabel="Deleting..."
-                    confirmMessage={`Delete the SEO record for "${record.route}"? This removes its title, description, and robots directives from the live site.`}
+                    confirmMessage={`Delete the SEO override for "${record.route}"? The route returns to its code defaults.`}
                   >
                     Delete
                   </AdminSubmitButton>
@@ -129,7 +124,7 @@ export default async function SeoPage({
               </div>
             ) : "Read-only",
           ])}
-          empty={<AdminEmptyState title="No SEO records yet" description="Database SEO records will appear here after they are created." />}
+          empty={<AdminEmptyState title="No overrides" description={`All ${publicRoutes.length} routes serve code defaults. Overrides will appear here after they are created.`} />}
         />
       </AdminSectionCard>
     </div>
