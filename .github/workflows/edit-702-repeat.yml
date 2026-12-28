@@ -1,0 +1,159 @@
+name: Edit PDF Issue 702 repeat proof
+
+# Issue 702 closure proof batch: scenarios A-F in
+# e2e/edit-702-reopen.spec.ts, repeated 10 times per engine with
+# retries hard-off (6 scenarios x 3 engines x 10 repeats = 180
+# executions). A retry pass would mask exactly the intermittent
+# extraction failure this batch exists to sample, so retries stay 0.
+#
+# Deliberately narrow trigger: only this workflow and its guard test
+# start the batch from a pull request, so normal Edit PDF pull
+# requests keep paying only the single-pass edit-vinext job. After
+# merge, run this workflow manually (workflow_dispatch) on main for
+# the exact-merged-SHA record. Test-only: zero production hook, the
+# fault seam lives in the spec via Playwright addInitScript.
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/edit-702-repeat.yml"
+      - "tests/edit-702-repeat-proof.test.ts"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: edit-702-repeat-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repeat:
+    name: Issue 702 repeat proof (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      # One engine failing must not cancel the other engines' proof.
+      fail-fast: false
+      matrix:
+        include:
+          - project: chromium-vinext
+            browser: chromium
+          - project: webkit-vinext
+            browser: webkit
+          - project: firefox-vinext
+            browser: firefox
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24.x"
+          cache: npm
+
+      - name: Install exact dependencies
+        run: npm ci
+
+      - name: Initialize and start isolated Supabase catalog
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f supabase/config.toml ]; then
+            npx supabase init
+          fi
+          # GitHub-hosted runners can occasionally retain a stale local
+          # Supabase container long enough to keep one of the fixed dev ports
+          # bound. Clean only this disposable local project before starting it.
+          npx supabase stop --no-backup >/dev/null 2>&1 || true
+          bash scripts/ci-start-supabase.sh
+
+      - name: Configure public catalog environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx supabase status -o env > /tmp/lumeo-edit-supabase.env
+          set -a
+          source /tmp/lumeo-edit-supabase.env
+          set +a
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
+            echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$ANON_KEY"
+          } >> "$GITHUB_ENV"
+
+      - name: Install matrix browser only
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+
+      - name: Build Cloudflare Worker
+        run: npm run build:vinext
+
+      - name: Run Issue 702 scenarios A-F, repeat-each 10, retries 0
+        shell: bash
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/edit-702-${{ matrix.project }}.json
+        run: |
+          set -euo pipefail
+          npx wrangler dev \
+            --config dist/server/wrangler.json \
+            --port 8787 \
+            --var "NEXT_PUBLIC_SUPABASE_URL:$NEXT_PUBLIC_SUPABASE_URL" \
+            --var "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" \
+            > /tmp/lumeo-vinext.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+
+          ready=false
+          for attempt in {1..90}; do
+            if curl --fail --silent http://127.0.0.1:8787/pdf/edit >/dev/null; then
+              ready=true
+              break
+            fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then
+              cat /tmp/lumeo-vinext.log
+              exit 1
+            fi
+            sleep 1
+          done
+
+          if [ "$ready" != "true" ]; then
+            cat /tmp/lumeo-vinext.log
+            echo "Local vinext Worker did not become ready." >&2
+            exit 1
+          fi
+
+          # Fail clearly if the isolated catalog did not expose Edit PDF as
+          # active. This preserves the public fail-closed policy while making
+          # the editor regression test exercise the real workspace.
+          if curl --fail --silent http://127.0.0.1:8787/pdf/edit | grep -q "Temporarily unavailable"; then
+            cat /tmp/lumeo-vinext.log
+            echo "Edit PDF remained blocked in the isolated test catalog." >&2
+            exit 1
+          fi
+
+          # Expected: 6 scenarios x 10 repeats = 60 executions in this
+          # job, 180 across the three engine jobs. No max-failures cap:
+          # every execution runs so the pass count is exact evidence
+          # even when the batch is not fully green.
+          npx playwright test \
+            --config=playwright.vinext.config.ts \
+            e2e/edit-702-reopen.spec.ts \
+            --project=${{ matrix.project }} \
+            --repeat-each=10 \
+            --retries=0 \
+            --workers=1 \
+            --reporter=list,json
+
+      - name: Upload proof report and traces
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: edit-702-repeat-${{ matrix.project }}
+          path: |
+            test-results
+            playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
