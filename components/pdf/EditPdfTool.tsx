@@ -46,6 +46,7 @@ import { NativeTextFormatPanel, type NativeTextStyleDraft } from "@/components/p
 import { NativeTextMixedFormatPanel } from "@/components/pdf/edit/NativeTextMixedFormatPanel";
 import { useNativeTextSelectionState } from "@/components/pdf/edit/useNativeTextSelectionState";
 import {
+  createImageElement,
   createInkElement,
   createShapeElement,
   createTextElement,
@@ -54,11 +55,14 @@ import {
   deleteElement,
   duplicateElement,
   elementsForPage,
+  fitPlacedImagePlacement,
+  PLACED_IMAGE_ACCEPT,
   moveElementZOrder,
   patchElement,
   type EditElement,
   type ShapeKind,
 } from "@/lib/pdf/edit/elements";
+import { decodePlacedImageFile } from "@/lib/pdf/edit/placedImage";
 // exportEditedPdf, collectPageTextOperators, resolveFont,
 // resolveFontMetrics, applyEditPlanToDocument, and
 // applyMultiRunEditPlanToDocument are all loaded lazily too -- see
@@ -1189,6 +1193,7 @@ export default function EditPdfTool({ initialFile = null }: { initialFile?: File
   // TextRunOverlay) and the autofocus effect just below this.
   const inlineEditInputRef = useRef<HTMLInputElement | null>(null);
   const textSearchInputRef = useRef<HTMLInputElement | null>(null);
+  const placedImageInputRef = useRef<HTMLInputElement | null>(null);
   const uploadClientReadyRef = useRef<HTMLElement | null>(null);
   const performanceDiagnosticsRef = useRef<EditPdfPerformanceCollector | null>(null);
 
@@ -5780,6 +5785,45 @@ export default function EditPdfTool({ initialFile = null }: { initialFile?: File
     setElements((current) => [...current, element]);
   }
 
+  // Elite Editor slice: placed image element. The picked file is decoded
+  // and re-encoded entirely on-device (placedImage.ts: PNG/JPEG magic-byte
+  // allowlist, size/dimension caps, EXIF orientation baked in, metadata
+  // stripped); only the normalized data URL enters element state, through
+  // the same setElements undo snapshot as every other overlay element, so
+  // move/resize/delete/duplicate/z-order and export need no special case.
+  // A rejected file adds no element and no undo step.
+  async function handlePlacedImageFile(file: File) {
+    const targetPageIndex = pageIndex;
+    const sourceBytes = getHistoryState().pdfBytes;
+    const pageSize = pageDisplaySize ?? pagePointSize;
+    if (!pageSize || pageSize.width <= 0 || pageSize.height <= 0) {
+      setError("This page is still loading. Try adding the image again in a moment.");
+      return;
+    }
+    const decoded = await decodePlacedImageFile(file);
+    if (!decoded.ok) {
+      setError(decoded.error);
+      return;
+    }
+    // The document changed while decoding (new file/reset): never place an
+    // image picked for the previous document into the new one.
+    if (getHistoryState().pdfBytes !== sourceBytes) return;
+    const placement = fitPlacedImagePlacement(
+      decoded.image.naturalWidth,
+      decoded.image.naturalHeight,
+      pageSize.width,
+      pageSize.height,
+    );
+    const element = createImageElement(nextElementId(), targetPageIndex, placement, decoded.image);
+    if (!element) {
+      setError("That image could not be placed. Choose a PNG or JPEG image and try again.");
+      return;
+    }
+    setError("");
+    setElements((current) => [...current, element]);
+    setSelectedId(element.id);
+  }
+
   // --- Page structure ------------------------------------------------------
   //
   // Every operation here commits BOTH halves of the snapshot in a single
@@ -6959,6 +7003,23 @@ export default function EditPdfTool({ initialFile = null }: { initialFile?: File
             Disabled with no selection; z-order also disables at the
             same-page bound so no empty undo step is ever pushed. */}
         <div className="flex items-center gap-0.5">
+          <input
+            ref={placedImageInputRef}
+            type="file"
+            accept={PLACED_IMAGE_ACCEPT}
+            className="sr-only"
+            aria-hidden="true"
+            tabIndex={-1}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              // Reset so picking the same file again still fires onChange.
+              event.target.value = "";
+              if (file) void handlePlacedImageFile(file);
+            }}
+          />
+          <button type="button" onClick={() => placedImageInputRef.current?.click()} aria-label="Add image to current page" title="Add a PNG or JPEG image to this page (processed on this device only)" className="grid h-9 shrink-0 place-items-center rounded-[var(--radius-md)] px-2.5 text-xs font-semibold text-[var(--text-secondary)] transition hover:bg-[var(--text-primary)]/[0.06] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lumeo-gold)]">
+            Add image
+          </button>
           <button type="button" onClick={handleDuplicateSelectedElement} disabled={!selectedElement} aria-label="Duplicate element" title="Duplicate selected element" className="grid h-9 shrink-0 place-items-center rounded-[var(--radius-md)] px-2.5 text-xs font-semibold text-[var(--text-secondary)] transition hover:bg-[var(--text-primary)]/[0.06] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lumeo-gold)] disabled:cursor-not-allowed disabled:opacity-30">
             Duplicate
           </button>

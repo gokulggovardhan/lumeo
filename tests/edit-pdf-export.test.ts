@@ -5,6 +5,7 @@ import { PDFDocument, degrees } from "pdf-lib";
 import { exportEditedPdf } from "../lib/pdf/edit/export.ts";
 import type { LocalCustomFontAsset } from "../lib/pdf/edit/localCustomFont.ts";
 import {
+  createImageElement,
   createInkElement,
   createShapeElement,
   createTextElement,
@@ -435,4 +436,56 @@ test("exportEditedPdf handles a mixed-orientation document without cross-page le
   rotations.forEach((rotationDeg, pageIndex) => {
     assert.equal(reloaded.getPage(pageIndex).getRotation().angle, rotationDeg);
   });
+});
+
+// Elite Editor slice: placed image element. A minimal valid 2x2 JPEG,
+// generated locally; Node's fetch() supports data: URLs as in the browser.
+const TINY_JPEG_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAACAAIDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDkKKKK8U/TD//Z";
+
+function placedImage(id: string, mimeType: "image/png" | "image/jpeg") {
+  const element = createImageElement(
+    id,
+    0,
+    { xPct: 10, yPct: 10, widthPct: 20, heightPct: 20 },
+    {
+      dataUrl: mimeType === "image/png" ? TINY_PNG_DATA_URL : TINY_JPEG_DATA_URL,
+      mimeType,
+      naturalWidth: 2,
+      naturalHeight: 2,
+    },
+  );
+  assert.ok(element, "fixture image element must validate");
+  return element;
+}
+
+test("exportEditedPdf embeds a placed PNG image and a placed JPEG image", async () => {
+  const original = await makeBlankPdf(1);
+  for (const mimeType of ["image/png", "image/jpeg"] as const) {
+    const { bytes, skippedPages } = await exportEditedPdf(original, [placedImage("img", mimeType)]);
+    assert.deepEqual(skippedPages, [], `${mimeType} must not skip its page`);
+    const reloaded = await PDFDocument.load(bytes);
+    assert.equal(reloaded.getPageCount(), 1);
+    assert.ok(bytes.byteLength > original.byteLength, `${mimeType} XObject must be embedded`);
+    assert.match(decodeContentStreams(bytes), /\/Image/, `${mimeType} must be drawn, not only embedded`);
+  }
+});
+
+test("exportEditedPdf draws a placed image counter-rotated on a rotated page", async () => {
+  const original = await makeBlankPdf(1, 90);
+  const { bytes, skippedPages } = await exportEditedPdf(original, [placedImage("img", "image/jpeg")]);
+  assert.deepEqual(skippedPages, []);
+  const stream = decodeContentStreams(bytes);
+  const imageBlock = stream.match(/((?:[-\d.]+ [-\d.]+ [-\d.]+ [-\d.]+ [-\d.]+ [-\d.]+ cm\n){4})\/Image/);
+  assert.ok(imageBlock, "expected the four cm lines preceding the image draw");
+  const [a, b, c, d] = imageBlock![1].trim().split("\n")[1].split(" ").map(Number);
+  approxEqual(a, Math.cos(Math.PI / 2));
+  approxEqual(b, Math.sin(Math.PI / 2));
+  approxEqual(c, -Math.sin(Math.PI / 2));
+  approxEqual(d, Math.cos(Math.PI / 2));
+});
+
+test("exportEditedPdf fails closed on a corrupt placed-image payload instead of skipping the page", async () => {
+  const original = await makeBlankPdf(1);
+  const corrupt = { ...placedImage("img", "image/png"), dataUrl: "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=" };
+  await assert.rejects(() => exportEditedPdf(original, [corrupt]), /could not be read/);
 });

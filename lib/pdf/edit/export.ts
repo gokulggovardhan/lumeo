@@ -30,7 +30,7 @@
 // mapping their corners into native space via toNativePoint is sufficient.
 
 import { PDFDocument, StandardFonts, degrees, rgb } from "pdf-lib";
-import type { EditElement } from "./elements";
+import { validatePlacedImageDataUrl, type EditElement } from "./elements.ts";
 import { localCustomFontTextIssue, type LocalCustomFontAsset } from "./localCustomFont.ts";
 
 type PageRotation = 0 | 90 | 180 | 270;
@@ -141,6 +141,16 @@ export async function exportEditedPdf(
     requiredLocalFontAssets.set(asset.descriptor.id, asset);
   }
 
+  // Placed images are validated before mutating the document for the same
+  // reason as local fonts above: a corrupt/mismatched image payload must
+  // fail closed with a message, never degrade into a silently skipped page
+  // whose download is still offered without the image the user placed.
+  for (const element of elements) {
+    if (element.type !== "image") continue;
+    const check = validatePlacedImageDataUrl(element.dataUrl, element.mimeType);
+    if (!check.ok) throw new Error(check.error);
+  }
+
   const doc = await PDFDocument.load(originalBytes);
   // Embedded lazily, one per distinct bold/italic combination actually
   // used -- embedFont() unconditionally adds a font object to the
@@ -186,7 +196,8 @@ export async function exportEditedPdf(
     await getLocalFont(asset);
   }
 
-  const pngCache = new Map<string, Uint8Array>();
+  const imageBytesCache = new Map<string, Uint8Array>();
+  const embeddedImageCache = new Map<string, Awaited<ReturnType<typeof doc.embedPng>>>();
   const skippedPages: number[] = [];
 
   const byPage = new Map<number, EditElement[]>();
@@ -292,17 +303,31 @@ export async function exportEditedPdf(
             const box = toNativeBox(rotation, nativeWidth, nativeHeight, visualX, visualY, visualElementWidth, visualElementHeight);
             page.drawRectangle({ x: box.x, y: box.y, width: box.width, height: box.height, color, opacity: element.opacity });
           }
-        } else if (element.type === "ink") {
-          let bytes = pngCache.get(element.pngDataUrl);
-          if (!bytes) {
-            const response = await fetch(element.pngDataUrl);
-            bytes = new Uint8Array(await response.arrayBuffer());
-            pngCache.set(element.pngDataUrl, bytes);
+        } else if (element.type === "ink" || element.type === "image") {
+          // Ink (PNG data URL) and placed images (normalized PNG/JPEG data
+          // URL) share this embed path: fetch the data URL locally, embed
+          // once per distinct payload (duplicates reuse the embedded
+          // XObject instead of bloating the file), and draw with the same
+          // counter-rotation as ink so the image stays upright on rotated
+          // pages exactly as previewed.
+          const dataUrl = element.type === "ink" ? element.pngDataUrl : element.dataUrl;
+          let embedded = embeddedImageCache.get(dataUrl);
+          if (!embedded) {
+            let bytes = imageBytesCache.get(dataUrl);
+            if (!bytes) {
+              const response = await fetch(dataUrl);
+              bytes = new Uint8Array(await response.arrayBuffer());
+              imageBytesCache.set(dataUrl, bytes);
+            }
+            embedded =
+              element.type === "image" && element.mimeType === "image/jpeg"
+                ? await doc.embedJpg(bytes)
+                : await doc.embedPng(bytes);
+            embeddedImageCache.set(dataUrl, embedded);
           }
-          const embedded = await doc.embedPng(bytes);
           // drawImage's (x,y) is the image's local bottom-left corner
           // (before rotation is applied about that same point), so the
-          // anchor is the visual bottom-left corner of the ink box.
+          // anchor is the visual bottom-left corner of the element box.
           const anchor = toNativePoint(rotation, nativeWidth, nativeHeight, visualX, visualY + visualElementHeight);
           page.drawImage(embedded, {
             x: anchor.x,
