@@ -255,7 +255,7 @@ export default async function ErrorsPage({
               <details key="message" className="max-w-md">
                 <summary className="cursor-pointer font-semibold text-[var(--text-primary)]">{safeMessage}</summary>
                 {safeStack && (
-                  <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-[rgba(8,16,29,0.58)] p-3 text-xs leading-5 text-[var(--text-muted)]">
+                  <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-[rgba(var(--lumeo-paper-rgb),0.04)] p-3 text-xs leading-5 text-[var(--text-secondary)]">
                     <code>{safeStack}</code>
                   </pre>
                 )}
