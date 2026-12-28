@@ -44,7 +44,7 @@ test("Admin B1 dashboard is attention plus exactly four numbers", () => {
   // Owner-requested chart 2026-12-23; no polling, no duplicated sections.
   assert.equal((dashboard.match(/getVerifiedTraffic\(/g) ?? []).length, 2);
   assert.match(dashboard, /OverviewTrendChart/);
-  assert.match(dashboard, /7-day trend is unavailable/);
+  assert.match(dashboard, /7-day trend Unavailable/);
 });
 
 test("Admin B1 dashboard keeps honest unavailable states, never false zeros", () => {
