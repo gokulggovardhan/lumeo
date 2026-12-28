@@ -5,9 +5,12 @@ import { captureClientError } from "@/lib/errors/client";
 
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
+    // Fixed category only, like every other boundary: never raw
+    // exception text or stack. Severity is a claim; the database RPC
+    // caps untrusted callers at high and keeps critical only for
+    // service-role / active-admin callers.
     void captureClientError({
-      message: error.message,
-      stack: error.stack ?? null,
+      message: "Global route render failure",
       component: "GlobalError",
       source: "error_boundary",
       severity: "critical",
