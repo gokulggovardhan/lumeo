@@ -204,8 +204,8 @@ try {
   assert(analyticsPage.includes('title="Date range"'), "Analytics page must expose the date-range controls.");
   assert(analyticsPage.includes('name="range"'), "Analytics page must expose the range selector.");
   assert(analyticsPage.includes('<option value="custom">Custom</option>'), "Analytics page must expose the custom range.");
-  assert(analyticsPage.includes('label="Page Views"'), "Analytics page must display page views.");
-  assert(analyticsPage.includes('label="Unique Visitors"'), "Analytics page must display verified unique visitors.");
+  assert(analyticsPage.includes('label="Page views"'), "Analytics page must display page views.");
+  assert(analyticsPage.includes('label="Visitors"'), "Analytics page must display verified unique visitors.");
   assert(analyticsPage.includes('label="Sessions"'), "Analytics page must display verified sessions.");
   assert(analyticsPage.includes('title="Geography"'), "Analytics page must expose verified geography.");
   assert(analyticsPage.includes("Location integrity"), "Analytics page must expose known/unknown location reconciliation.");
@@ -214,7 +214,7 @@ try {
   assert(!analyticsPage.includes("Lumeo synthetic tests"), "Primary Analytics UI must remain Real Audience only.");
   assert(!analyticsPage.includes("Bots & suspected automation"), "Primary Analytics UI must remain Real Audience only.");
   assert(analyticsPage.includes('"real_audience"'), "Analytics page must query the verified Real Audience scope.");
-  assert(analyticsPage.includes('label="Tool Opens"'), "Analytics page must display tool opens.");
+  assert(analyticsPage.includes('label="Tool opens"'), "Analytics page must display tool opens.");
   assert(analyticsPage.includes('title="Processing"'), "Analytics page must explain operation analytics.");
   assert(analyticsPage.includes("server-assigned attempt IDs"), "Operation analytics must describe correlated attempts.");
   assert(analyticsPage.includes("summary!.unfinishedAttempts"), "No-terminal metric must come from correlated unfinished attempts.");
@@ -224,11 +224,11 @@ try {
   // Operation lifecycle metrics are current production behavior and must
   // remain backed by real processing/download events rather than placeholder
   // cards.
-  assert(analyticsPage.includes('label="Processing Started"'), "Analytics page must show the Processing Started metric card.");
-  assert(analyticsPage.includes('label="Processing Succeeded"'), "Analytics page must show the Processing Succeeded metric card.");
-  assert(analyticsPage.includes('label="Processing Failed"'), "Analytics page must show the Processing Failed metric card.");
-  assert(analyticsPage.includes('label="Downloads Started"'), "Analytics page must show the Downloads Started metric card.");
-  assert(analyticsPage.includes("Success Rate"), "Analytics page must show processing success rate.");
+  assert(analyticsPage.includes('label="Started"'), "Analytics page must show the Processing Started metric card.");
+  assert(analyticsPage.includes('label="Succeeded"'), "Analytics page must show the Processing Succeeded metric card.");
+  assert(analyticsPage.includes('label="Failed"'), "Analytics page must show the Processing Failed metric card.");
+  assert(analyticsPage.includes('label="Downloads"'), "Analytics page must show the Downloads Started metric card.");
+  assert(analyticsPage.includes("Success rate"), "Analytics page must show processing success rate.");
 
   const overviewPage = read("app/admin/(protected)/page.tsx");
   const navigationSource = read("lib/admin/navigation.ts");
@@ -300,7 +300,7 @@ try {
   // reference nav" #34) -- current analytics messaging lives on the
   // analytics page checked above (`analyticsPage`), so no separate read is
   // needed here.
-  assert(analyticsPage.includes("Processing metrics use correlated server-assigned attempt IDs."), "Analytics page must describe verified processing lifecycle metrics.");
+  assert(analyticsPage.includes("Correlated attempts only (server-assigned attempt IDs)."), "Analytics page must describe verified processing lifecycle metrics.");
 
   const toolsPage = read("app/admin/(protected)/tools/page.tsx");
   const toolsAction = read("app/admin/(protected)/tools/actions.ts");
@@ -320,7 +320,7 @@ try {
   assert((seoAction.match(/updateTag\("public-seo-setting"\)/g) ?? []).length === 2, "SEO save and delete must invalidate public SEO overrides immediately.");
   assert(analyticsPage.includes('title="Tool usage"'), "Analytics V2 tool-usage section is missing.");
   assert(analyticsPage.includes('title="Devices & browsers"'), "Analytics V2 environment section is missing.");
-  assert(analyticsPage.includes("Legacy browser analytics are intentionally not substituted"), "Analytics V2 must explain unavailable verified metrics honestly.");
+  assert(analyticsPage.includes("No substitute data is shown."), "Analytics V2 must explain unavailable verified metrics honestly.");
 
   const membersPage = read("app/admin/(protected)/members/page.tsx");
   const membersAction = read("app/admin/(protected)/members/actions.ts");
