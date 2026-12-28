@@ -94,7 +94,7 @@ export function ControlCenterMobileNav({
           aria-expanded={open}
           aria-controls="admin-mobile-menu"
           onClick={() => setOpen((value) => !value)}
-          className="relative z-10 min-h-10 shrink-0 touch-manipulation rounded-xl border border-[var(--border-subtle)] bg-[rgba(var(--lumeo-paper-rgb),0.04)] px-3 text-xs font-bold text-[var(--text-primary)] transition hover:border-[var(--border-premium)]"
+          className="relative z-10 min-h-11 shrink-0 touch-manipulation rounded-xl border border-[var(--border-subtle)] bg-[rgba(var(--lumeo-paper-rgb),0.04)] px-3 text-xs font-bold text-[var(--text-primary)] transition hover:border-[var(--border-premium)]"
         >
           {open ? "Close" : "Menu"}
         </button>
