@@ -1,0 +1,115 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+
+/**
+ * Guard for the report-only licence census slice. Licence notices are
+ * incomplete/pending: this pins that the census can never block
+ * unrelated PRs, never ship a public notices claim, fails closed in
+ * enforcing mode, and reports unreviewed copyleft as blockers instead
+ * of silently including or excluding it.
+ */
+const read = (rel: string) => readFileSync(new URL(`../${rel}`, import.meta.url), "utf8");
+const generator = read("scripts/generate-notices.mjs");
+const workflow = read(".github/workflows/lumeo-ci.yml");
+const config = JSON.parse(read("config/notices-non-npm.json"));
+const office = JSON.parse(read("config/office-runtime-release.json"));
+
+test("census is report-only and non-blocking in CI, artifact-only", () => {
+  assert.match(workflow, /generate-notices\.mjs --report-only/);
+  const censusStep = workflow.slice(workflow.indexOf("Licence notices census"));
+  assert.match(censusStep.slice(0, 600), /continue-on-error: true/);
+  assert.match(workflow, /name: notices-census/);
+  assert.match(workflow, /path: artifacts\/notices/);
+  assert.match(workflow, /retention-days: 14/);
+  // Upload must run even if an earlier validate step failed.
+  const uploadStep = workflow.slice(workflow.indexOf("Upload licence notices census"));
+  assert.match(uploadStep.slice(0, 400), /if: always\(\)/);
+  assert.match(uploadStep.slice(0, 400), /continue-on-error: true/);
+});
+
+test("nothing public is shipped and package code is never executed", () => {
+  assert.doesNotMatch(workflow, /public\/THIRD_PARTY_NOTICES/);
+  assert.match(generator, /refusing public\/ output/);
+  assert.match(generator, /notices-draft-incomplete\.txt/);
+  assert.doesNotMatch(generator, /child_process|execSync|spawn|eval\(|import\(/);
+  assert.equal(config.status, "incomplete-pending-verification");
+  assert.ok(config.pending.length > 0, "pending items keep enforcing mode blocked");
+  assert.equal(config.verified.officeReleaseId, office.releaseId);
+});
+
+function fixture() {
+  const root = mkdtempSync(join(tmpdir(), "lumeo-notices-"));
+  const pkg = (path: string, files: Record<string, string>) => {
+    mkdirSync(join(root, path), { recursive: true });
+    for (const [file, text] of Object.entries(files)) {
+      mkdirSync(join(root, path, file, ".."), { recursive: true });
+      writeFileSync(join(root, path, file), text);
+    }
+  };
+  pkg("node_modules/mit-pkg", { LICENSE: "MIT text", "standard_fonts/LICENSE_FOXIT": "nested text" });
+  for (const name of ["@resvg/resvg-wasm", "@vercel/og", "satori", "lightningcss"]) {
+    pkg(`node_modules/${name}`, { LICENSE: "MPL text" });
+  }
+  mkdirSync(join(root, "config"), { recursive: true });
+  writeFileSync(join(root, "config/notices-non-npm.json"), JSON.stringify(config));
+  writeFileSync(join(root, "package-lock.json"), JSON.stringify({
+    packages: {
+      "": { name: "fixture" },
+      "node_modules/mit-pkg": { version: "1.0.0", license: "MIT" },
+      "node_modules/@resvg/resvg-wasm": { version: "2.4.1", license: "MPL-2.0" },
+      "node_modules/@vercel/og": { version: "1.0.3", license: "MPL-2.0" },
+      "node_modules/satori": { version: "0.33.5", license: "MPL-2.0" },
+      "node_modules/lightningcss": { version: "1.33.0", license: "MPL-2.0" },
+      "node_modules/dev-pkg": { version: "1.0.0", license: "MIT", dev: true },
+      "node_modules/dev-opt-pkg": { version: "1.0.0", license: "MIT", devOptional: true },
+    },
+  }));
+  return root;
+}
+
+function run(root: string, out: string, reportOnly: boolean) {
+  const script = new URL("../scripts/generate-notices.mjs", import.meta.url).pathname;
+  try {
+    const stdout = execFileSync(process.execPath,
+      [script, ...(reportOnly ? ["--report-only"] : []), root, out], { encoding: "utf8" });
+    return { code: 0, stdout };
+  } catch (error: any) {
+    return { code: error.status, stdout: String(error.stdout ?? "") + String(error.stderr ?? "") };
+  }
+}
+
+test("report-only records the 4 MPL blockers and dev exclusions with reasons", () => {
+  const root = fixture();
+  const out = join(root, "artifacts/notices");
+  assert.equal(run(root, out, true).code, 0);
+  const census = JSON.parse(readFileSync(join(out, "census.json"), "utf8"));
+  assert.equal(census.status, "incomplete-pending");
+  const blocked = census.blockers.filter((b: any) => b.kind === "unreviewed-special-licence")
+    .map((b: any) => b.name).sort();
+  assert.deepEqual(blocked, ["@resvg/resvg-wasm", "@vercel/og", "lightningcss", "satori"]);
+  for (const name of blocked) {
+    assert.ok(!census.included.some((p: any) => p.name === name), `${name} not silently included`);
+    assert.ok(!census.excluded.some((p: any) => p.name === name), `${name} not silently excluded`);
+  }
+  const dev = census.excluded.find((p: any) => p.name === "dev-pkg");
+  const devOpt = census.excluded.find((p: any) => p.name === "dev-opt-pkg");
+  assert.match(dev.reason, /^dev:/);
+  assert.match(devOpt.reason, /^devOptional:/);
+  const mit = census.included.find((p: any) => p.name === "mit-pkg");
+  assert.deepEqual(mit.licenceFiles, ["LICENSE", "standard_fonts/LICENSE_FOXIT"]);
+  assert.match(readFileSync(join(out, "notices-draft-incomplete.txt"), "utf8"), /DO NOT SHIP/);
+});
+
+test("enforcing mode fails closed and writes nothing; public output refused", () => {
+  const root = fixture();
+  const out = join(root, "artifacts/notices");
+  const result = run(root, out, false);
+  assert.notEqual(result.code, 0);
+  assert.match(result.stdout, /FAIL-CLOSED, nothing written/);
+  assert.equal(existsSync(out), false);
+  assert.notEqual(run(root, join(root, "public"), true).code, 0);
+});
