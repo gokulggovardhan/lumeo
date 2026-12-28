@@ -147,7 +147,7 @@ export default async function AnalyticsPage({
             </select>
           </label>
           <label className="text-xs font-semibold text-[var(--text-secondary)]">
-            Start date (custom range)
+            Custom start date
             <input
               type="date"
               name="start"
@@ -157,7 +157,7 @@ export default async function AnalyticsPage({
             />
           </label>
           <label className="text-xs font-semibold text-[var(--text-secondary)]">
-            End date (custom range)
+            Custom end date
             <input
               type="date"
               name="end"
