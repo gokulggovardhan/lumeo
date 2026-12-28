@@ -23,7 +23,7 @@ export function AnalyticsBarList({
             <div key={item.label}>
               <div className="flex items-center justify-between gap-3 text-xs">
                 <span className="font-semibold text-[var(--text-secondary)]">{item.label}</span>
-                <span className="text-[#CBA052]">{item.value}</span>
+                <span className="font-semibold text-[var(--text-accent)]">{item.value}</span>
               </div>
               <div className="mt-1 h-2 overflow-hidden rounded-full bg-[rgba(var(--lumeo-paper-rgb),0.08)]">
                 <div
