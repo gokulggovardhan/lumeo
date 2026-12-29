@@ -1,0 +1,203 @@
+name: Forge Security (report-only)
+
+# Report-only pilot (2026-12-29): pinned Semgrep + Trivy scan the exact
+# checked-out head on a GitHub-hosted runner and upload JSON reports plus
+# a CycloneDX SBOM as short-lived artifacts. Findings never fail a job in
+# this pilot; gating proven critical/high exploitable findings is a later
+# owner-approved policy step after false positives are tuned with recorded
+# reasons. This workflow has read-only repository access and no production
+# access of any kind.
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "app/**"
+      - "lib/**"
+      - "worker/**"
+      - "components/**"
+      - "scripts/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/forge-security.yml"
+      - "tests/forge-security-workflow.test.ts"
+  schedule:
+    # Weekly Monday 02:00 UTC = 07:30 IST.
+    - cron: "0 2 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: forge-security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  semgrep:
+    name: Semgrep 1.190.0 (report-only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install pinned Semgrep 1.190.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/semgrep-venv"
+          "$RUNNER_TEMP/semgrep-venv/bin/pip" install --quiet "semgrep==1.190.0"
+          version="$("$RUNNER_TEMP/semgrep-venv/bin/semgrep" --version)"
+          echo "semgrep version: $version"
+          test "$version" = "1.190.0"
+
+      - name: Run Semgrep (report-only, never fails the job)
+        continue-on-error: true
+        shell: bash
+        env:
+          SEMGREP_ENABLE_VERSION_CHECK: "0"
+        run: |
+          set +e
+          mkdir -p security-reports
+          "$RUNNER_TEMP/semgrep-venv/bin/semgrep" scan \
+            --config p/typescript \
+            --config p/react \
+            --config p/owasp-top-ten \
+            --metrics=off \
+            --exclude tests \
+            --exclude e2e \
+            --exclude graphify-out \
+            --json \
+            --output security-reports/semgrep.json \
+            app lib worker components scripts
+          scan_exit=$?
+          echo "Semgrep exit code: $scan_exit (report-only pilot)" >> "$GITHUB_STEP_SUMMARY"
+          if [ -f security-reports/semgrep.json ]; then
+            python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          with open("security-reports/semgrep.json") as fh:
+              report = json.load(fh)
+          print(f"Semgrep findings: {len(report.get('results', []))}")
+          print(f"Semgrep scan errors: {len(report.get('errors', []))}")
+          PY
+          else
+            echo "Semgrep report file was not produced; see job log." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit 0
+
+      - name: Upload Semgrep report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: forge-security-semgrep
+          path: security-reports/semgrep.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  trivy:
+    name: Trivy 0.77.0 (report-only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install pinned Trivy 0.77.0 (checksum verified)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o trivy.tar.gz \
+            "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz"
+          echo "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tar.gz" \
+            | sha256sum --check --strict
+          tar -xzf trivy.tar.gz trivy
+          version="$("$RUNNER_TEMP/trivy" --version | head -n 1)"
+          echo "trivy version: $version"
+          test "$version" = "Version: 0.77.0"
+
+      - name: Run Trivy filesystem scan (report-only, never fails the job)
+        continue-on-error: true
+        shell: bash
+        run: |
+          set +e
+          mkdir -p security-reports
+          "$RUNNER_TEMP/trivy" fs \
+            --scanners vuln,secret,misconfig \
+            --severity CRITICAL,HIGH \
+            --exit-code 0 \
+            --format json \
+            --output security-reports/trivy.json \
+            --skip-dirs graphify-out \
+            --skip-dirs tests \
+            --skip-dirs e2e \
+            --skip-dirs node_modules \
+            .
+          scan_exit=$?
+          echo "Trivy scan exit code: $scan_exit (report-only pilot)" >> "$GITHUB_STEP_SUMMARY"
+          if [ -f security-reports/trivy.json ]; then
+            # Scrub any matched credential material from the report before
+            # it is uploaded as an artifact; counts and locations remain.
+            python3 - <<'PY'
+          import json
+          path = "security-reports/trivy.json"
+          with open(path) as fh:
+              report = json.load(fh)
+          for result in report.get("Results") or []:
+              for finding in result.get("Secrets") or []:
+                  finding.pop("Match", None)
+                  finding.pop("Code", None)
+          with open(path, "w") as fh:
+              json.dump(report, fh)
+          PY
+            python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          with open("security-reports/trivy.json") as fh:
+              report = json.load(fh)
+          counts = {"Vulnerabilities": 0, "Secrets": 0, "Misconfigurations": 0}
+          for result in report.get("Results") or []:
+              for key in counts:
+                  counts[key] += len(result.get(key) or [])
+          for key, value in counts.items():
+              print(f"Trivy {key.lower()} (CRITICAL,HIGH): {value}")
+          PY
+          else
+            echo "Trivy report file was not produced; see job log." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit 0
+
+      - name: Generate CycloneDX SBOM (report-only)
+        continue-on-error: true
+        shell: bash
+        run: |
+          set +e
+          mkdir -p security-reports
+          "$RUNNER_TEMP/trivy" fs \
+            --format cyclonedx \
+            --output security-reports/sbom.cyclonedx.json \
+            --exit-code 0 \
+            --skip-dirs graphify-out \
+            --skip-dirs tests \
+            --skip-dirs e2e \
+            --skip-dirs node_modules \
+            .
+          sbom_exit=$?
+          echo "Trivy SBOM exit code: $sbom_exit (report-only pilot)" >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+
+      - name: Upload Trivy report and SBOM
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: forge-security-trivy
+          path: |
+            security-reports/trivy.json
+            security-reports/sbom.cyclonedx.json
+          if-no-files-found: warn
+          retention-days: 14
