@@ -31,8 +31,8 @@ export default async function HealthPage() {
   if (!canView) {
     return (
       <div className="space-y-7">
-        <AdminPageHeader eyebrow="Operations" title="Health" description="Live status for the services Lumeo depends on." />
-        <AdminEmptyState title="No access" description="Your role does not have permission to view this page." />
+        <AdminPageHeader eyebrow="Operations" title="Health" description="Service status." />
+        <AdminEmptyState title="No access" description="Your role cannot view this." />
       </div>
     );
   }
@@ -58,7 +58,7 @@ export default async function HealthPage() {
       <AdminPageHeader
         eyebrow="Operations"
         title="Health"
-        description="Live status for the services Lumeo depends on. Checked on every page load."
+        description="Checked on page load."
         meta={
           <p className="text-sm text-[var(--lumeo-paper-400)]">
             Overall: <span className="font-semibold text-[var(--lumeo-paper-50)]">{statusLabel[snapshot.overallStatus]}</span> · checked{" "}
@@ -94,7 +94,7 @@ export default async function HealthPage() {
 
       <AdminSectionCard
         title="Free-tier headroom"
-        description="Checked on page load only. Live Cloudflare, Supabase and GitHub usage is not readable from this console, so no quota figure is shown here — check the provider dashboards."
+        description="Live usage is not readable from this console, so no quota figure is shown. Use the provider dashboards."
       >
         <div className="flex flex-wrap gap-2">
           {[
@@ -134,7 +134,7 @@ export default async function HealthPage() {
         </p>
       </AdminSectionCard>
 
-      <AdminSectionCard title="Build" description="Version and deployment info for the currently running instance.">
+      <AdminSectionCard title="Build">
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <dt className="aura-text-label text-[var(--lumeo-paper-400)]">App version</dt>

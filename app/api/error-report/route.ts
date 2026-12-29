@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { canonicalizeErrorIntake } from "@/lib/errors/intake";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -73,13 +74,25 @@ export async function POST(request: NextRequest) {
       ? data.anonymousSessionId
       : null;
 
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("record_error_event", {
+  // Canonicalise the global-boundary report before storage (fixed
+  // message, no raw stack, stable fingerprint). Severity trust is
+  // capped in the record_error_event RPC itself, so direct RPC calls
+  // with the public anon key cannot bypass it either.
+  const intake = canonicalizeErrorIntake({
     message,
     stack: nullableText(data.stack, 4000),
     route: nullableText(data.route, 300),
     component: nullableText(data.component, 200),
     source: ALLOWED_SOURCES.has(source) ? source : "client",
+  });
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("record_error_event", {
+    message: intake.message,
+    stack: intake.stack,
+    route: intake.route,
+    component: intake.component,
+    source: intake.source,
     severity: ALLOWED_SEVERITIES.has(severity) ? severity : "medium",
     browser_family: nullableText(data.browserFamily, 40),
     operating_system: nullableText(data.operatingSystem, 40),

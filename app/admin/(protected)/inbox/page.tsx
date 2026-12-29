@@ -19,9 +19,9 @@ export default async function InboxPage({
 
   if (!canViewInbox(admin.role)) {
     return (
-      <div className="space-y-7">
+      <div className="space-y-5">
         <AdminPageHeader eyebrow="Messaging" title="Inbox" description="Messages people send from your website." />
-        <AdminEmptyState title="You don't have access to this page" description="Ask an owner to give you access if you need it." />
+        <AdminEmptyState title="No access" description="Ask an owner for access." />
       </div>
     );
   }
@@ -35,7 +35,7 @@ export default async function InboxPage({
       <AdminPageHeader
         eyebrow="Messaging"
         title="Inbox"
-        description="Messages people send from your website. Only you and your team can see them."
+        description="Website messages. Private to your team."
       />
       <div className="min-h-0 flex-1">
         <InboxClient

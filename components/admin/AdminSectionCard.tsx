@@ -18,19 +18,19 @@ export function AdminSectionCard({
       className={`rounded-2xl border border-[var(--border-hairline)] bg-white shadow-[var(--shadow-sm)] ${className}`}
     >
       {(title || description || action) ? (
-        <div className="flex flex-col gap-3 border-b border-[var(--border-hairline)] px-5 py-4 sm:flex-row sm:items-start sm:justify-between sm:px-6">
+        <div className="flex flex-col gap-3 border-b border-[var(--border-hairline)] px-5 py-3.5 sm:flex-row sm:items-start sm:justify-between sm:px-6">
           <div className="min-w-0">
             {title ? (
               <h2 className="text-sm font-semibold tracking-[-0.01em] text-[var(--text-primary)]">{title}</h2>
             ) : null}
             {description ? (
-              <p className="mt-1 max-w-3xl text-sm leading-5 text-[var(--text-muted)]">{description}</p>
+              <p className="mt-0.5 max-w-3xl text-xs leading-5 text-[var(--text-muted)]">{description}</p>
             ) : null}
           </div>
           {action ? <div className="shrink-0">{action}</div> : null}
         </div>
       ) : null}
-      <div className="p-5 sm:p-6">{children}</div>
+      <div className="p-5">{children}</div>
     </section>
   );
 }

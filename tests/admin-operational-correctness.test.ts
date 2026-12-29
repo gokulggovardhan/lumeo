@@ -181,9 +181,9 @@ test("Admin runtime metadata is Cloudflare-native", () => {
   }
   assert.match(health, /LUMEO_BUILD_SHA/);
   assert.match(health, /LUMEO_DEPLOYMENT_ENV/);
-  // Admin B1 slim: Dashboard keeps the build revision; deployment-env
-  // identity lives in Health/layout, not duplicated on the Overview.
-  assert.match(overview, /LUMEO_BUILD_SHA/);
+  // Compact clarity: build revision lives on Health/layout only, not
+  // duplicated on the Overview.
+  assert.doesNotMatch(overview, /Current revision/);
   assert.match(errors, /LUMEO_BUILD_SHA/);
   assert.match(vite, /WORKERS_CI_COMMIT_SHA/);
   assert.match(vite, /LUMEO_BUILD_SHA/);
@@ -191,14 +191,14 @@ test("Admin runtime metadata is Cloudflare-native", () => {
 
 test("Admin database-backed pages distinguish unavailable data from valid empty state", () => {
   const expectations = [
-    ["app/admin/(protected)/analytics/activity/page.tsx", "recentEvents.error", "Verified activity is unavailable"],
-    ["app/admin/(protected)/members/page.tsx", "members.error", "Administrator data is unavailable"],
-    ["app/admin/(protected)/seo/page.tsx", "seo.error", "SEO records are unavailable"],
-    ["app/admin/(protected)/settings/page.tsx", "settings.error", "Live settings are unavailable"],
-    ["app/admin/(protected)/tools/page.tsx", "tools.error || categories.error", "Tool catalog is unavailable"],
-    ["app/admin/(protected)/announcements/page.tsx", "announcements.error", "Announcements are unavailable"],
-    ["app/admin/(protected)/errors/page.tsx", "summary.error || logs.error", "Error monitoring data is unavailable"],
-    ["app/admin/(protected)/audit/page.tsx", "logs.error", "Audit records are unavailable"],
+    ["app/admin/(protected)/analytics/activity/page.tsx", "recentEvents.error", "Activity Unavailable"],
+    ["app/admin/(protected)/members/page.tsx", "members.error", "Administrators Unavailable"],
+    ["app/admin/(protected)/seo/page.tsx", "seo.error", "SEO Unavailable"],
+    ["app/admin/(protected)/settings/page.tsx", "settings.error", "Settings Unavailable"],
+    ["app/admin/(protected)/tools/page.tsx", "tools.error || categories.error", "Tools Unavailable"],
+    ["app/admin/(protected)/announcements/page.tsx", "announcements.error", "Announcements Unavailable"],
+    ["app/admin/(protected)/errors/page.tsx", "summary.error || logs.error", "Errors Unavailable"],
+    ["app/admin/(protected)/audit/page.tsx", "logs.error", "Audit Unavailable"],
   ] as const;
 
   for (const [path, errorCheck, message] of expectations) {
@@ -222,7 +222,7 @@ test("Audit filters reject malformed date input without throwing", () => {
 test("Analytics recent-feed failure does not invalidate verified aggregate analytics", () => {
   const analytics = read("app/admin/(protected)/analytics/page.tsx");
   assert.match(analytics, /recent\.error/);
-  assert.match(analytics, /The selected-range aggregate above remains valid/);
+  assert.match(analytics, /Totals above are still valid/);
 });
 
 
@@ -339,7 +339,7 @@ test("operation analytics exposes starts without a terminal outcome instead of h
     page,
     /processingStarted[\s\S]*processingSucceeded[\s\S]*processingFailed[\s\S]*processingCancelled/,
   );
-  assert.match(page, /Processing Cancelled/);
+  assert.match(page, /label="Cancelled"/);
   assert.match(page, /No terminal event/);
   assert.match(page, /value={summary!\.unfinishedAttempts}/);
   assert.match(page, /server-assigned attempt IDs/);
@@ -400,7 +400,7 @@ test("conversion analytics tracks explicit cancellations separately and keeps fa
     assert.match(source, /if \(currentSession !== sessionRef\.current\) return/);
   }
 
-  assert.match(analyticsPage, /Processing Cancelled/);
+  assert.match(analyticsPage, /label="Cancelled"/);
   assert.match(analyticsPage, /Failure stages/);
   assert.match(analyticsPage, /Cancellation stages/);
 });

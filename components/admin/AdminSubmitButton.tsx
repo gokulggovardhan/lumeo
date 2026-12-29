@@ -28,7 +28,7 @@ export function AdminSubmitButton({
   const pending = formPending || (form ? pendingFormIds.has(form) : false);
   const classes =
     variant === "primary"
-      ? "border-[rgba(var(--lumeo-seal-rgb),0.6)] bg-[var(--lumeo-seal-600)] text-[var(--lumeo-paper-50)] shadow-[var(--shadow-success)] hover:bg-[var(--lumeo-seal-500)]"
+      ? "border-[rgba(var(--lumeo-seal-rgb),0.6)] bg-[var(--lumeo-seal-600)] text-[var(--text-on-accent)] shadow-[var(--shadow-success)] hover:bg-[var(--lumeo-seal-500)]"
       : variant === "danger"
         ? "border-[var(--border-danger)] bg-[var(--surface-danger)] text-[var(--text-danger)] hover:brightness-110"
         : "border-[var(--border-subtle)] bg-[rgba(var(--lumeo-paper-rgb),0.055)] text-[var(--lumeo-paper-50)] hover:border-[var(--border-premium)]";

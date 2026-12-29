@@ -61,7 +61,6 @@ export default async function AdminPage() {
     return `${noun} today (IST) · ${delta > 0 ? "▲" : "▼"} ${Math.abs(delta)} vs yesterday.`;
   };
 
-  const gitCommitSha = process.env.LUMEO_BUILD_SHA ?? null;
   const analyticsUnavailable =
     Boolean(analyticsToday.error) || !analyticsToday.data;
 
@@ -99,7 +98,7 @@ export default async function AdminPage() {
   if (maintenanceMode) {
     attention.push({
       title: "Global maintenance mode is enabled",
-      detail: "Public visitors are seeing the maintenance experience.",
+      detail: "Visitors see the maintenance page.",
       href: "/admin/settings",
       tone: "danger",
     });
@@ -107,14 +106,14 @@ export default async function AdminPage() {
   if (!errorSummary.error && errorSummary.data.criticalOpenCount > 0) {
     attention.push({
       title: `${errorSummary.data.criticalOpenCount} critical error${errorSummary.data.criticalOpenCount === 1 ? "" : "s"} unresolved`,
-      detail: "Review the highest-severity application errors.",
+      detail: "Highest severity first.",
       href: "/admin/errors?severity=critical",
       tone: "danger",
     });
   } else if (!errorSummary.error && errorSummary.data.openCount > 0) {
     attention.push({
       title: `${errorSummary.data.openCount} open error${errorSummary.data.openCount === 1 ? "" : "s"}`,
-      detail: "Review unresolved application errors.",
+      detail: "Review open errors.",
       href: "/admin/errors",
       tone: "warning",
     });
@@ -122,14 +121,14 @@ export default async function AdminPage() {
   if (unreadInbox.error) {
     attention.push({
       title: "Inbox count is unavailable",
-      detail: "Unread messages could not be verified; this is not a zero count.",
+      detail: "Not a zero. Check Inbox.",
       href: "/admin/inbox",
       tone: "warning",
     });
   } else if (unreadInbox.data > 0) {
     attention.push({
       title: `${unreadInbox.data} unread Inbox message${unreadInbox.data === 1 ? "" : "s"}`,
-      detail: "Feedback or enquiries are waiting for a first read.",
+      detail: "Waiting for a first read.",
       href: "/admin/inbox?read=unread",
       tone: "warning",
     });
@@ -148,15 +147,14 @@ export default async function AdminPage() {
   if (analyticsUnavailable) {
     attention.push({
       title: "Analytics data is unavailable",
-      detail: "The secure aggregate reader could not return verified metrics.",
+      detail: "Verified metrics could not be read.",
       href: "/admin/analytics",
       tone: "warning",
     });
   } else if (analyticsEnabled && verifiedEvents === 0) {
     attention.push({
       title: "Verified analytics has no events yet",
-      detail:
-        "The schema-v2 real-audience pipeline has not recorded a verified event today.",
+      detail: "No verified event recorded today.",
       href: "/admin/analytics",
       tone: "warning",
     });
@@ -164,38 +162,26 @@ export default async function AdminPage() {
   if (tools.error || settings.error || errorSummary.error) {
     attention.push({
       title: "Operational health is degraded",
-      detail: "One or more protected Admin data readers are unavailable.",
+      detail: "Some Admin data is unavailable.",
       href: "/admin/health",
       tone: "warning",
     });
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <AdminPageHeader
         eyebrow="Admin Console"
         title="Overview"
-        description="What needs attention, and today's four numbers. Detail lives on each Admin page."
-        meta={
-          <div className="rounded-xl border border-[var(--border-hairline)] bg-[rgba(var(--lumeo-paper-rgb),0.025)] px-3 py-2 text-right">
-            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--text-subtle)]">Current revision</p>
-            <p className="mt-1 font-mono text-xs text-[var(--text-secondary)]">
-              {gitCommitSha ? gitCommitSha.slice(0, 12) : "Unavailable"}
-            </p>
-          </div>
-        }
+        description="Needs attention first, then today."
       />
 
       <AdminSectionCard
         title="Requires attention"
-        description="Only conditions backed by current Admin data are shown here."
       >
         {attention.length === 0 ? (
           <div className="rounded-xl border border-[rgba(var(--lumeo-seal-rgb),0.25)] bg-[rgba(var(--lumeo-seal-rgb),0.07)] p-4">
             <p className="text-sm font-semibold text-[var(--text-primary)]">Nothing needs immediate attention</p>
-            <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">
-              No critical errors, unread Inbox messages, maintenance tools, global maintenance mode, or unavailable core data were detected.
-            </p>
           </div>
         ) : (
           <div className="space-y-2">
@@ -217,29 +203,13 @@ export default async function AdminPage() {
             ))}
           </div>
         )}
-        <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-xs text-[var(--text-muted)]">
-          <span>
-            Unread messages:{" "}
-            <strong className="font-semibold text-[var(--text-primary)]">
-              {unreadInbox.error ? "Unavailable" : unreadInbox.data}
-            </strong>
-          </span>
-          <span>
-            Critical errors open:{" "}
-            <strong className="font-semibold text-[var(--text-primary)]">
-              {errorSummary.error
-                ? "Unavailable"
-                : errorSummary.data.criticalOpenCount}
-            </strong>
-          </span>
-        </div>
       </AdminSectionCard>
 
       <section>
         <div className="mb-3 flex items-end justify-between gap-3">
           <div>
             <p className="text-sm font-semibold text-[var(--text-primary)]">Today</p>
-            <p className="mt-1 text-xs text-[var(--text-muted)]">Today (IST) · verified analytics only.</p>
+            <p className="mt-0.5 text-xs text-[var(--text-muted)]">Today (IST) · Real Audience.</p>
           </div>
           <Link href="/admin/analytics" prefetch={false} className="text-xs font-semibold text-[var(--text-accent)] hover:underline">
             Analytics →
@@ -247,20 +217,20 @@ export default async function AdminPage() {
         </div>
         {analyticsUnavailable || !summary ? (
           <AdminEmptyState
-            title="Analytics metrics are unavailable"
-            description="The dashboard will not substitute zeros for a failed analytics aggregate."
+            title="Today is Unavailable"
+            description="No zeros are shown for failed data."
           />
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
             <AdminMetricCard label="Visitors" value={summary.uniqueVisitors} detail={deltaDetail(summary.uniqueVisitors, yesterdayRow?.uniqueVisitors, "Unique visitors")} />
             <AdminMetricCard label="Tool Opens" value={summary.toolOpens} detail={deltaDetail(summary.toolOpens, yesterdayRow?.toolOpens, "PDF tool workspaces opened")} tone="gold" />
             <AdminMetricCard
               label="Processing Success"
               value={successRate === null ? "N/A" : `${successRate}%`}
-              detail={processingTotal > 0 ? `${processingTotal} completed processing outcomes.` : "No completed processing outcomes today."}
+              detail={processingTotal > 0 ? `${processingTotal} completed today.` : "None completed today."}
               tone={successRate !== null && successRate < 90 ? "warning" : "success"}
             />
-            <AdminMetricCard label="Downloads" value={summary.downloadsStarted} detail="Output downloads started today." />
+            <AdminMetricCard label="Downloads" value={summary.downloadsStarted} detail="Downloads started today." />
           </div>
         )}
       </section>
@@ -275,8 +245,8 @@ export default async function AdminPage() {
         />
       ) : (
         <AdminEmptyState
-          title="7-day trend is unavailable"
-          description="The verified daily aggregate did not return enough days; no chart is drawn from invented data."
+          title="7-day trend Unavailable"
+          description="Not enough verified days. No invented chart."
         />
       )}
     </div>

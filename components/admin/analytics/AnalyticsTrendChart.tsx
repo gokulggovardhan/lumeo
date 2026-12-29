@@ -157,7 +157,7 @@ export function AnalyticsTrendChart({
                         onMouseEnter={() => setActiveDate(point.date)}
                         onFocus={() => setActiveDate(point.date)}
                         onClick={() => setActiveDate(point.date)}
-                        className="group flex min-w-[1.6rem] flex-1 flex-col items-center focus:outline-none"
+                        className="group flex min-w-[1.6rem] flex-1 flex-col items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]"
                       >
                         <span className="flex h-36 w-full items-end justify-center gap-[2px] border-b border-transparent px-[1px]">
                           <span
@@ -176,7 +176,7 @@ export function AnalyticsTrendChart({
                             aria-hidden="true"
                           />
                         </span>
-                        <span className="mt-1 h-5 text-[0.58rem] text-[var(--text-subtle)]">
+                        <span className="mt-1 h-5 text-[10px] font-medium text-[var(--text-subtle)]">
                           {showLabel ? shortDate(point.date) : ""}
                         </span>
                       </button>

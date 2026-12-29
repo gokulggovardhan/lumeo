@@ -142,7 +142,7 @@ test.describe("Control Center authentication", () => {
     await overviewNavigation.getByRole("link", { name: "Insights" }).click();
     await expect(page).toHaveURL(/\/admin\/analytics/);
     await expect(
-      page.getByRole("heading", { name: "Verified traffic analytics", exact: true }),
+      page.getByRole("heading", { name: "Analytics", exact: true }),
     ).toBeVisible();
 
     // vinext may retain a hidden previous route tree during navigation.
@@ -185,7 +185,7 @@ test.describe("Control Center authentication", () => {
 
     await signIn(page);
     await page.goto("/admin/analytics?range=30d");
-    await expect(page.getByRole("heading", { name: "Verified traffic analytics", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Analytics", exact: true })).toBeVisible();
     const { navigation: analyticsNavigation } = await openAdminNavigation(page);
     await analyticsNavigation.getByRole("link", { name: "Inbox" }).click();
     await expect(page).toHaveURL(/\/admin\/inbox/);

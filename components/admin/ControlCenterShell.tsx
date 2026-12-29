@@ -23,7 +23,7 @@ export function ControlCenterShell({
 }) {
   return (
     <AdminSessionBoundary>
-      <main className="admin-control-center min-h-dvh bg-[var(--surface-canvas)] text-[var(--text-primary)]">
+      <main className="admin-control-center min-h-dvh">
         <InboxCountProvider initialCount={unreadInboxCount}>
           <div className="mx-auto min-h-dvh w-full max-w-[1800px] lg:grid lg:grid-cols-[17.5rem_minmax(0,1fr)]">
             <ControlCenterSidebar email={email} role={role} />

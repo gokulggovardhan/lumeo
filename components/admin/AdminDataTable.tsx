@@ -14,8 +14,8 @@ export function AdminDataTable({
   }
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-[var(--border-hairline)]">
-      <table className="min-w-full border-separate border-spacing-0 text-left text-sm">
+    <div tabIndex={0} role="region" aria-label="Scrollable table" className="overflow-x-auto rounded-xl border border-[var(--border-hairline)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]">
+      <table className="min-w-full border-separate border-spacing-0 text-left text-sm [&>tbody>tr:last-child>td]:border-b-0">
         <thead>
           <tr className="bg-[rgba(var(--lumeo-paper-rgb),0.028)]">
             {columns.map((column) => (
@@ -38,7 +38,7 @@ export function AdminDataTable({
               {row.map((cell, cellIndex) => (
                 <td
                   key={cellIndex}
-                  className="border-b border-[var(--border-hairline)] px-4 py-3.5 align-top text-[var(--text-secondary)] last:border-b-0"
+                  className="border-b border-[var(--border-hairline)] px-4 py-3.5 align-top text-[var(--text-secondary)]"
                 >
                   {cell}
                 </td>

@@ -1377,6 +1377,51 @@ a:active {
   --shadow-sm: 0 1px 2px rgb(28 31 26 / 0.05), 0 8px 24px rgb(28 31 26 / 0.05);
   --shadow-md: 0 2px 4px rgb(28 31 26 / 0.05), 0 18px 48px rgb(28 31 26 / 0.08);
   --shadow-xl: 0 24px 70px rgb(28 31 26 / 0.16);
+  /* Root-cause fix (owner screenshots 2026-12-28): the shell painted its
+   * canvas with Tailwind bg-[var(--surface-canvas)], which compiles to
+   * background-color — invalid for this gradient token, so it computed to
+   * transparent and the dark public body canvas showed through under ink
+   * headings/descriptions on every admin page (white cards/sidebar still
+   * rendered). The scope itself now paints the canvas and ink colour, so
+   * no utility class can silently drop it again. */
+  color-scheme: light;
+  overflow-x: clip;
+  background: var(--surface-canvas);
+  color: var(--text-primary);
+  /* Accent steps that carry text on the white console: the public
+   * light-on-dark steps (champagne/aura/sky) and sage action fills fail
+   * AA on white or under ivory button text, so the admin scope uses the
+   * darker seal/brass steps. Public tokens are unchanged. */
+  --action-primary: #1e6b4a;
+  --action-primary-hover: #17553c;
+  --action-primary-active: #12452f;
+  --emerald-500: #1e6b4a;
+  --emerald-600: #17553c;
+  --lumeo-seal-500: #1e6b4a;
+  --champagne-300: #7a5c14;
+  --champagne-400: #7a5c14;
+  --lumeo-aura-300: #3d5447;
+  --lumeo-aura-400: #3d5447;
+  --sky-300: #3d5447;
+  --sky-400: #3d5447;
+  /* Solid banner surfaces: translucent tints over an unknown backdrop
+   * made save-feedback text depend on whatever scrolled underneath. */
+  --surface-success: #e9f3ec;
+  --surface-danger: #fbeeea;
+}
+
+/* Admin sidebar nav: hide the visible scrollbar (owner screenshot
+ * 2026-12-28, System section) while keeping wheel/touch/keyboard
+ * scrolling fully working. Scoped to this container only. */
+.admin-nav-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.admin-nav-scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 /* Protected Control Center form controls use a 16px mobile font floor.
