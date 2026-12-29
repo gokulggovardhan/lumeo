@@ -49,12 +49,12 @@ export default async function AnalyticsActivityPage({
       <div className="space-y-7">
         <AdminPageHeader
           eyebrow="Analytics"
-          title="Verified activity log"
-          description="Recent schema-v2 events only. Legacy browser analytics is excluded."
+          title="Activity log"
+          description="Recent verified events only."
         />
         <AdminEmptyState
-          title="Verified activity is unavailable"
-          description="The secure verified event reader could not return data."
+          title="Activity Unavailable"
+          description="Events could not be read."
         />
         <Link
           href="/admin/analytics"
@@ -84,7 +84,7 @@ export default async function AnalyticsActivityPage({
 
       <AdminSectionCard
         title={`Page ${safePage} of ${totalPages}`}
-        description="No visitor/session key, raw IP, precise coordinate, filename or document content is exposed."
+        description="No IP, visitor key, filename or document content."
       >
         <AdminDataTable
           columns={["Time (IST)", "Event", "Page / tool", "Location", "Device"]}
@@ -101,8 +101,8 @@ export default async function AnalyticsActivityPage({
           ])}
           empty={
             <AdminEmptyState
-              title="No verified recent activity"
-              description="Events will appear after the verified server-side analytics cutover receives traffic."
+              title="No activity yet"
+              description="Events appear after new traffic."
             />
           }
         />

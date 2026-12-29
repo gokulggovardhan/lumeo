@@ -43,11 +43,11 @@ export default async function MembersPage({
         <AdminPageHeader
           eyebrow="Owner controls"
           title="Administrators"
-          description="Manage who can access the Control Center and what they can do."
+          description="Who can sign in, and their role."
         />
         <AdminEmptyState
-          title="Administrator data is unavailable"
-          description="Membership could not be verified, so administrator changes are disabled until the data service recovers."
+          title="Administrators Unavailable"
+          description="Changes are off until data recovers."
         />
       </div>
     );
@@ -64,26 +64,26 @@ export default async function MembersPage({
       <AdminPageHeader
         eyebrow="Owner controls"
         title="Administrators"
-        description="Manage who can access the Control Center and what they can do. Owner-only. Every change here is written to the audit log."
+        description="Owner-only. Every change is audited."
       />
 
       {!canEdit ? (
         <AdminEmptyState
           title="Owner access required"
-          description="Only owners can view or manage administrator membership."
+          description="Only owners can manage access."
         />
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <AdminMetricCard label="Administrators" value={members.data.length} detail="All linked administrator accounts." />
-            <AdminMetricCard label="Active access" value={activeMembers} detail="Accounts currently allowed to sign in." tone="success" />
-            <AdminMetricCard label="Active owners" value={activeOwners} detail="Accounts able to manage membership and settings." tone="gold" />
-            <AdminMetricCard label="Results" value={filteredMembers.length} detail="Accounts matching the current filters." />
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <AdminMetricCard label="Administrators" value={members.data.length} detail="Linked accounts." />
+            <AdminMetricCard label="Active access" value={activeMembers} detail="Can sign in now." tone="success" />
+            <AdminMetricCard label="Active owners" value={activeOwners} detail="Can manage access and settings." tone="gold" />
+            <AdminMetricCard label="Results" value={filteredMembers.length} detail="Matches your filters." />
           </div>
 
           <AdminSectionCard
             title="Add administrator"
-            description="The person needs a Supabase Authentication account first (create one in the Supabase dashboard if they don't have one), then link them here by email."
+            description="They need a Supabase account first. Then link by email."
           >
             <AdminActionForm action={addAdminMember} className="grid gap-4 md:grid-cols-3">
               <AdminFormField label="Email" name="email" type="email" />
@@ -101,7 +101,7 @@ export default async function MembersPage({
             </AdminActionForm>
           </AdminSectionCard>
 
-          <AdminSectionCard title="Filters" description="Find an administrator by email or account ID, role, and access state.">
+          <AdminSectionCard title="Filters">
             <form method="get" className="grid gap-4 md:grid-cols-4">
               <label className="block text-sm font-semibold text-[var(--text-primary)] md:col-span-2">
                 Search
@@ -145,7 +145,7 @@ export default async function MembersPage({
 
           <AdminSectionCard
             title={`${filteredMembers.length} administrator${filteredMembers.length === 1 ? "" : "s"}`}
-            description="Owners can promote, demote, or deactivate any administrator except themselves. At least one active owner must always remain."
+            description="You cannot change yourself. One active owner must remain."
           >
             <AdminDataTable
               columns={["Email", "Role", "Status", "Last sign-in (IST)", "Added (IST)", "Action"]}
@@ -189,7 +189,7 @@ export default async function MembersPage({
               empty={
                 <AdminEmptyState
                   title={members.data.length === 0 ? "No administrators found" : "No administrators match"}
-                  description={members.data.length === 0 ? "No membership records were returned." : "Clear or adjust the filters to see more accounts."}
+                  description={members.data.length === 0 ? "No accounts returned." : "Clear filters to see all."}
                 />
               }
             />

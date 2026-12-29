@@ -44,11 +44,11 @@ export default async function AnnouncementsPage({
         <AdminPageHeader
           eyebrow="Messaging"
           title="Announcements"
-          description="Public announcement records and schedules."
+          description="Public banner messages."
         />
         <AdminEmptyState
-          title="Announcements are unavailable"
-          description="Current announcement state could not be verified, so changes are disabled until the data service recovers."
+          title="Announcements Unavailable"
+          description="Changes are off until data recovers."
         />
       </div>
     );
@@ -60,12 +60,12 @@ export default async function AnnouncementsPage({
       <AdminPageHeader
         eyebrow="Messaging"
         title="Announcements"
-        description="Calm public messages with scheduling and link validation. Active announcements render live as a banner across the public site."
+        description="Active messages show as a site banner."
       />
       {canEdit && (
         <AdminSectionCard
           title={editing ? `Edit "${editing.title}"` : "Create announcement"}
-          description="Keep messages concise and avoid urgent marketing language. Start/end times are IST (Asia/Kolkata)."
+          description="Short and calm. Times are IST."
         >
           <AdminActionForm action={saveAnnouncement} className="grid gap-4 md:grid-cols-2">
             {editing && <input type="hidden" name="id" value={editing.id} />}
@@ -98,7 +98,7 @@ export default async function AnnouncementsPage({
           </AdminActionForm>
         </AdminSectionCard>
       )}
-      <AdminSectionCard title="Announcement records" description={canEdit ? "Owner and admin roles can edit or activate messages." : "Analyst access is read-only."}>
+      <AdminSectionCard title="All announcements" description={canEdit ? undefined : "Read-only."}>
         <AdminDataTable
           columns={["Title", "Tone", "State", "Schedule (IST)", "Link", "Action"]}
           rows={announcements.data.map((announcement) => {
@@ -137,7 +137,7 @@ export default async function AnnouncementsPage({
               ) : "Read-only",
             ];
           })}
-          empty={<AdminEmptyState title="No announcements" description="Announcements will appear here when they are created." />}
+          empty={<AdminEmptyState title="No announcements" description="Create one above." />}
         />
       </AdminSectionCard>
     </div>

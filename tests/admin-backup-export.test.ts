@@ -76,7 +76,7 @@ test("settings shows real Backup now and honest remaining stored/restore state",
   assert.ok(page.includes("/admin/settings/backup"), "backup download link missing");
   assert.ok(page.includes("Backup now"), "Backup now missing");
   assert.ok(page.includes("Stored backups"), "stored/restore honesty missing");
-  assert.ok(page.includes("never included"), "scope honesty missing");
+  assert.ok(page.includes("Never documents"), "scope honesty missing");
 });
 
 test("restore-preview summarizes a valid synthetic backup, verify-only", async () => {

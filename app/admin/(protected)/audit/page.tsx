@@ -40,11 +40,11 @@ export default async function AuditPage({
         <AdminPageHeader
           eyebrow="Record of change"
           title="Audit Log"
-          description="Read-only administrative history."
+          description="Admin changes, read-only."
         />
         <AdminEmptyState
           title="No access"
-          description="Your role does not have permission to view the audit log."
+          description="Your role cannot view this."
         />
       </div>
     );
@@ -65,11 +65,11 @@ export default async function AuditPage({
         <AdminPageHeader
           eyebrow="Record of change"
           title="Audit Log"
-          description="Read-only administrative history."
+          description="Admin changes, read-only."
         />
         <AdminEmptyState
-          title="Audit records are unavailable"
-          description="Administrative history could not be verified. Try again after the data service recovers."
+          title="Audit Unavailable"
+          description="Try again when data recovers."
         />
       </div>
     );
@@ -93,10 +93,10 @@ export default async function AuditPage({
       <AdminPageHeader
         eyebrow="Record of change"
         title="Audit Log"
-        description="Read-only administrative history. All date filters and timestamps use IST (Asia/Kolkata). Sensitive raw payloads are not displayed by default."
+        description="Admin changes, read-only. Times IST."
       />
 
-      <AdminSectionCard title="Filters" description="Narrow by action text, entity type, or IST calendar-date range.">
+      <AdminSectionCard title="Filters">
         <form method="get" className="grid gap-4 md:grid-cols-4">
           <label className="block text-sm font-semibold text-[var(--text-primary)]">
             Action contains
@@ -157,7 +157,7 @@ export default async function AuditPage({
         </form>
       </AdminSectionCard>
 
-      <AdminSectionCard title="Recent administrative actions" description="Showing 50 records per page. Actor identifiers are resolved to email when the actor is a known administrator.">
+      <AdminSectionCard title="Recent actions" description="50 per page.">
         <AdminDataTable
           columns={["Time (IST)", "Actor", "Role", "Action", "Entity", "Summary"]}
           rows={visibleLogs.map((log) => [
@@ -176,7 +176,7 @@ export default async function AuditPage({
           empty={
             <AdminEmptyState
               title={filters.dateError ? "Choose a valid date range" : "No audit records"}
-              description={filters.dateError ?? "Audit records will appear after Control Center actions are performed, or try clearing your filters."}
+              description={filters.dateError ?? "Clear filters, or make an Admin change."}
             />
           }
         />

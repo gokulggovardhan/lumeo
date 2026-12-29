@@ -98,7 +98,7 @@ test("Analytics V2 reads only verified schema-v2 traffic for the primary audienc
   const source = readFileSync("app/admin/(protected)/analytics/page.tsx", "utf8");
   const data = readFileSync("lib/admin/verified-analytics.ts", "utf8");
   assert.match(source, /getVerifiedTraffic/);
-  assert.match(source, /Verified analytics are unavailable/);
+  assert.match(source, /Analytics Unavailable/);
   assert.match(source, /Real Audience/);
   assert.match(source, /"real_audience"/);
   assert.doesNotMatch(source, /Lumeo synthetic tests/);
@@ -115,7 +115,7 @@ test("Analytics V2 reads only verified schema-v2 traffic for the primary audienc
   assert.match(source, /title="Geography"/);
   assert.match(source, /title="Page performance"/);
   assert.match(source, /title="Tool usage"/);
-  assert.match(source, /Recent operational activity/);
+  assert.match(source, /Recent tool activity/);
   assert.match(data, /get_admin_verified_traffic/);
   assert.match(data, /get_admin_recent_operational_events_v3/);
   assert.match(data, /known \+ unknown !== pageViews/);

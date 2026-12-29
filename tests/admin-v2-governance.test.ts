@@ -80,7 +80,7 @@ test("Governance pages preserve authorization, truthful unavailable states, and 
 
   assert.match(membersPage, /requireAdmin\(\)/);
   assert.match(membersPage, /canManageMembers\(admin\.role\)/);
-  assert.match(membersPage, /Administrator data is unavailable/);
+  assert.match(membersPage, /Administrators Unavailable/);
   for (const name of ["q", "role", "status"]) {
     assert.match(membersPage, new RegExp(`name="${name}"`));
   }
@@ -89,5 +89,5 @@ test("Governance pages preserve authorization, truthful unavailable states, and 
   assert.match(auditPage, /PAGE_SIZE \+ 1/);
   assert.match(auditPage, /hasNextPage/);
   assert.match(auditPage, /role="alert"/);
-  assert.match(auditPage, /Audit records are unavailable/);
+  assert.match(auditPage, /Audit Unavailable/);
 });

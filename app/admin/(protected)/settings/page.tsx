@@ -74,11 +74,11 @@ export default async function SettingsPage() {
         <AdminPageHeader
           eyebrow="Owner controls"
           title="Settings"
-          description="Only controls that change live Lumeo behavior are exposed here."
+          description="Controls that change the live site."
         />
         <AdminEmptyState
-          title="Live settings are unavailable"
-          description="Current values could not be verified, so changes are disabled to avoid overwriting unknown production state."
+          title="Settings Unavailable"
+          description="Changes are off until values can be verified."
         />
       </div>
     );
@@ -96,7 +96,7 @@ export default async function SettingsPage() {
       <AdminPageHeader
         eyebrow="Owner controls"
         title="Settings"
-        description="Only controls that change live Lumeo behavior are exposed here. Backup & Restore is at the bottom of this page."
+        description="Live controls first. Backup at the bottom."
         meta={
           <a
             href="#backup"
@@ -110,7 +110,7 @@ export default async function SettingsPage() {
       {canEdit ? (
         <AdminSectionCard
           title="Live controls"
-          description="Owner-only controls. Changes take effect on the public site after saving."
+          description="Owner-only. Saving goes live."
         >
           <div className="grid gap-4 lg:grid-cols-2">
             {liveSettings.map(([key, label, description]) => {
@@ -218,7 +218,7 @@ export default async function SettingsPage() {
           empty={
             <AdminEmptyState
               title="No live settings stored"
-              description="Save a live control above to create its database value."
+              description="Save a control above to store it."
             />
           }
         />
@@ -227,7 +227,7 @@ export default async function SettingsPage() {
       <div id="backup" className="scroll-mt-24">
       <AdminSectionCard
         title="Backup & Restore"
-        description="Admin-managed data only: tool catalog, announcements, SEO overrides and site settings. User documents, passwords and secrets are never included."
+        description="Tools, announcements, SEO and settings only. Never documents, passwords or secrets."
       >
         <div className="rounded-xl border border-[var(--border-hairline)] bg-[rgba(var(--lumeo-paper-rgb),0.03)] p-4">
           <p className="text-sm font-semibold text-[var(--text-primary)]">

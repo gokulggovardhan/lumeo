@@ -422,7 +422,7 @@ try {
   const adminPage = read("app/admin/(protected)/analytics/page.tsx");
   assert(adminPage.includes("AnalyticsPrivacyNotice"), "Admin analytics privacy notice missing.");
   assert(!adminPage.includes("Analytics V1"), "Admin analytics page must not restore obsolete Analytics V1 copy.");
-  assert(adminPage.includes("Verified traffic analytics"), "Admin analytics page must identify the verified traffic view.");
+  assert(adminPage.includes('title="Analytics"'), "Admin analytics page must identify the verified traffic view.");
   assert(/Real Audience/.test(adminPage), "Admin analytics page must remain Real Audience only.");
   assert(adminPage.includes("Known-location page views"), "Admin analytics page must show known-location page views.");
   assert(adminPage.includes("Unknown-location page views"), "Admin analytics page must show unknown-location page views.");
@@ -430,21 +430,21 @@ try {
   assert(!adminPage.includes("Traffic separation"), "Primary Admin analytics must not expose traffic-class diagnostics.");
   assert(!adminPage.includes("Lumeo synthetic tests"), "Primary Admin analytics must remain Real Audience only.");
   assert(!adminPage.includes("Bots & suspected automation"), "Primary Admin analytics must remain Real Audience only.");
-  assert(adminPage.includes('label="Page Views"'), "Admin analytics page must display page views.");
-  assert(adminPage.includes('label="Tool Opens"'), "Admin analytics page must display tool opens.");
+  assert(adminPage.includes('label="Page views"'), "Admin analytics page must display page views.");
+  assert(adminPage.includes('label="Tool opens"'), "Admin analytics page must display tool opens.");
   assert(adminPage.includes("Top 15 tools by opens"), "Admin analytics page must display top 15 tools by opens with its truncation cap labelled.");
   assert(adminPage.includes('title="Device"'), "Admin analytics page must display device summary.");
   assert(adminPage.includes('title="Browser"'), "Admin analytics page must display browser summary.");
   assert(adminPage.includes("Operating system"), "Admin analytics page must display operating-system summary.");
-  assert(adminPage.includes("Operation analytics"), "Admin analytics page must explain operation lifecycle metrics.");
+  assert(adminPage.includes("Processing"), "Admin analytics page must explain operation lifecycle metrics.");
   // Operation lifecycle metric cards are current production behavior; keep
   // the dashboard aligned with the events emitted by live tool workspaces.
-  for (const requiredLabel of ["Processing Started", "Processing Succeeded", "Processing Failed", "Downloads Started"]) {
+  for (const requiredLabel of ["Started", "Succeeded", "Failed", "Downloads"]) {
     assert(adminPage.includes(`label="${requiredLabel}"`), `Admin analytics page must show ${requiredLabel} as a metric card.`);
   }
-  assert(adminPage.includes("Success Rate"), "Admin analytics page must show processing success rate.");
+  assert(adminPage.includes("Success rate"), "Admin analytics page must show processing success rate.");
   assert(
-    adminPage.includes("Verified analytics are unavailable"),
+    adminPage.includes("Analytics Unavailable"),
     "Admin analytics page must distinguish reader failure from genuine zero.",
   );
   assert(adminPage.includes("LiveTrafficPanel"), "Admin analytics page must include live traffic.");
