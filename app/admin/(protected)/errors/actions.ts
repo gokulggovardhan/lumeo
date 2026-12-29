@@ -201,3 +201,63 @@ export async function reopenErrorLog(formData: FormData) {
   );
   return auditedActionState("Reopened.", auditOk);
 }
+
+/**
+ * Bulk-record a deployed fix for one stale error group (every row not
+ * seen for 7+ days, re-verified server-side). Starts the normal 24h
+ * recurrence-free verification window per row; resolves nothing.
+ */
+export async function markErrorGroupFixDeployed(formData: FormData) {
+  const admin = await requireAdmin();
+  if (!canManageErrors(admin.role)) {
+    return errorState("You do not have permission to manage error logs.");
+  }
+  const deployedSha = process.env.LUMEO_BUILD_SHA?.trim();
+  if (!deployedSha) return errorState("The deployed build SHA is unavailable.");
+  const ids = formString(formData, "ids", 4000)
+    .split(",").map((id) => id.trim()).filter(Boolean).slice(0, 100);
+  if (!ids.length) return errorState("Choose a valid error group.");
+  const supabase = await createClient();
+  const { data: rows, error: readError } = await supabase
+    .from("error_logs")
+    .select("id,status,last_seen_at")
+    .in("id", ids);
+  if (readError || !rows || rows.length !== ids.length) {
+    return errorState("Error group could not be verified.");
+  }
+  const staleBefore = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const eligible = rows.every((row) =>
+    (row.status === "open" || row.status === "acknowledged") &&
+    Date.parse(row.last_seen_at) < staleBefore);
+  if (!eligible) {
+    return errorState("Only a stale group (not seen for 7+ days) can be bulk-recorded. Investigate recent errors per row.");
+  }
+  const now = new Date().toISOString();
+  const { data: updated, error } = await supabase
+    .from("error_logs")
+    .update({
+      status: "fixed_pending_verification",
+      last_fix_sha: deployedSha.slice(0, 40),
+      fix_deployed_at: now,
+      recurrence_after_fix: false,
+      resolution_provenance: null,
+      verified_at: null,
+      resolved_at: null,
+      resolved_by: null,
+    })
+    .in("id", ids)
+    .in("status", ["open", "acknowledged"])
+    .select("id");
+  if (error || !updated?.length) return errorState("Error group could not be updated.");
+  const audit = await writeAuditLog({
+    action: "error_log.fixed_pending_verification",
+    entityType: "error_log_group",
+    entityId: ids[0],
+    summary: `Recorded deployed fix ${deployedSha.slice(0, 12)} for stale error group of ${updated.length} rows; awaiting 24-hour recurrence-free verification.`,
+  });
+  revalidatePath("/admin/errors");
+  return auditedActionState(
+    `Fix recorded for ${updated.length} rows; verification window started.`,
+    audit.ok,
+  );
+}
