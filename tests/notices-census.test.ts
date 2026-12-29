@@ -93,6 +93,8 @@ test("report-only records the 4 MPL blockers and dev exclusions with reasons", (
     included: Entry[]; excluded: Entry[];
   };
   assert.equal(census.status, "incomplete-pending");
+  // Exactly 11: 4 MPL + 6 non-npm pending + 1 config-status blocker.
+  assert.equal(census.blockers.length, 11);
   const blocked = census.blockers.filter((b) => b.kind === "unreviewed-special-licence")
     .map((b) => b.name).sort();
   assert.deepEqual(blocked, ["@resvg/resvg-wasm", "@vercel/og", "lightningcss", "satori"]);
@@ -117,4 +119,45 @@ test("enforcing mode fails closed and writes nothing; public output refused", ()
   assert.match(result.stdout, /FAIL-CLOSED, nothing written/);
   assert.equal(existsSync(out), false);
   assert.notEqual(run(root, join(root, "public"), true).code, 0);
+});
+
+test("oversize licence file is a blocker, never a silent skip", () => {
+  // Regression: licence files over the size cap used to be skipped
+  // silently, which could omit a nested text while another licence
+  // file existed and the package was still included.
+  assert.doesNotMatch(generator, /size > MAX_FILE_BYTES\) continue/);
+  const root = fixture();
+  mkdirSync(join(root, "node_modules/big-pkg/standard_fonts"), { recursive: true });
+  writeFileSync(join(root, "node_modules/big-pkg/LICENSE"), "MIT text");
+  writeFileSync(join(root, "node_modules/big-pkg/standard_fonts/LICENSE_BIG"),
+    "x".repeat(2 * 1024 * 1024 + 1));
+  const lockPath = join(root, "package-lock.json");
+  const lock = JSON.parse(readFileSync(lockPath, "utf8"));
+  lock.packages["node_modules/big-pkg"] = { version: "1.0.0", license: "MIT" };
+  writeFileSync(lockPath, JSON.stringify(lock));
+
+  const out = join(root, "artifacts/notices");
+  assert.equal(run(root, out, true).code, 0);
+  const census = JSON.parse(readFileSync(join(out, "census.json"), "utf8")) as {
+    blockers: { kind: string; name: string; detail?: string }[];
+    included: { name: string }[]; excluded: { name: string }[];
+  };
+  // The usual 11 blockers plus exactly one oversize blocker.
+  assert.equal(census.blockers.length, 12);
+  const oversize = census.blockers.filter((b) => b.kind === "licence-file-oversize");
+  assert.equal(oversize.length, 1);
+  assert.equal(oversize[0].name, "big-pkg");
+  assert.match(oversize[0].detail ?? "", /standard_fonts\/LICENSE_BIG \(2097153 bytes\)/);
+  assert.ok(!census.included.some((p) => p.name === "big-pkg"),
+    "big-pkg not included on its small licence file alone");
+  assert.ok(!census.excluded.some((p) => p.name === "big-pkg"),
+    "big-pkg not silently excluded");
+
+  // Enforcing mode fails closed, writes nothing, names the blocker.
+  const enforcingOut = join(root, "artifacts/enforcing");
+  const result = run(root, enforcingOut, false);
+  assert.notEqual(result.code, 0);
+  assert.match(result.stdout, /FAIL-CLOSED, nothing written/);
+  assert.match(result.stdout, /licence-file-oversize: big-pkg@1\.0\.0/);
+  assert.equal(existsSync(enforcingOut), false);
 });
