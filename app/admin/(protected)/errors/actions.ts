@@ -247,6 +247,7 @@ export async function markErrorGroupFixDeployed(formData: FormData) {
     })
     .in("id", ids)
     .in("status", ["open", "acknowledged"])
+    .lt("last_seen_at", new Date(staleBefore).toISOString())
     .select("id");
   if (error || !updated?.length) return errorState("Error group could not be updated.");
   const audit = await writeAuditLog({
