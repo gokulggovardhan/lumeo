@@ -25,3 +25,10 @@ test("recent or resolved rows block bulk eligibility / are excluded", () => {
   assert.equal(groups[0].rows, 1);
   assert.equal(groups[0].staleEligible, false);
 });
+test("null last_seen_at (real ErrorLog shape) is never stale-eligible", () => {
+  const groups = groupOpenErrors([
+    { id: "1", message: "Unhandled client error", route: null, status: "open", last_seen_at: null, occurrence_count: null },
+  ], NOW);
+  assert.equal(groups[0].staleEligible, false);
+  assert.equal(groups[0].occurrences, 0);
+});
