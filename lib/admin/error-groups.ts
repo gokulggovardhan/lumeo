@@ -8,7 +8,7 @@
  * nothing is resolved or hidden here.
  */
 export type ErrorGroupRow = {
-  id: string;
+  id: string | number;
   message: string;
   route: string | null;
   status: string;
@@ -19,7 +19,7 @@ export type ErrorGroupRow = {
 export type ErrorGroup = {
   key: string;
   label: string;
-  ids: string[];
+  ids: (string | number)[];
   rows: number;
   occurrences: number;
   lastSeenAt: string;
