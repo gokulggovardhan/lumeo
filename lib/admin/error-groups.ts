@@ -12,8 +12,8 @@ export type ErrorGroupRow = {
   message: string;
   route: string | null;
   status: string;
-  last_seen_at: string;
-  occurrence_count: number;
+  last_seen_at: string | null;
+  occurrence_count: number | null;
 };
 
 export type ErrorGroup = {
@@ -49,13 +49,13 @@ export function groupOpenErrors(rows: ErrorGroupRow[], now = Date.now()): ErrorG
     const key = errorGroupKey(row.message);
     const group = groups.get(key) ?? {
       key, label: LABELS[key] ?? row.message, ids: [], rows: 0,
-      occurrences: 0, lastSeenAt: row.last_seen_at, staleEligible: true,
+      occurrences: 0, lastSeenAt: row.last_seen_at ?? "", staleEligible: true,
     };
     group.ids.push(row.id);
     group.rows += 1;
     group.occurrences += row.occurrence_count ?? 0;
-    if (row.last_seen_at > group.lastSeenAt) group.lastSeenAt = row.last_seen_at;
-    const seen = Date.parse(row.last_seen_at);
+    if ((row.last_seen_at ?? "") > group.lastSeenAt) group.lastSeenAt = row.last_seen_at ?? "";
+    const seen = Date.parse(row.last_seen_at ?? "");
     if (!Number.isFinite(seen) || now - seen < STALE_GROUP_MIN_AGE_MS)
       group.staleEligible = false;
     groups.set(key, group);
