@@ -1,5 +1,23 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+
+// Duplicate-locator guard (2026-12-29, runs 52420918943 / 52424103772):
+// during hydration the upload input can transiently exist twice in the
+// DOM (both #heic-photo-upload), so a bare input[type="file"] locator
+// fails Playwright strict mode even though the page is healthy and a
+// rerun passes. Scope to the hydrated input only -- the one whose real
+// client handler has attached (data-upload-client-ready="true") -- and
+// take the first such match. The readiness assertion and its 20s timeout
+// are unchanged; only the duplicate transient can no longer fail it.
+async function readyHeicUploadInput(page: Page): Promise<Locator> {
+  const input = page
+    .locator('#heic-photo-upload[data-upload-client-ready="true"]')
+    .first();
+  await expect(input).toHaveAttribute("data-upload-client-ready", "true", {
+    timeout: 20_000,
+  });
+  return input;
+}
 
 function jpegDimensions(bytes: Buffer): { width: number; height: number } {
   if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) throw new Error("Not a JPEG");
@@ -73,9 +91,7 @@ test("mobile batch converts a JPEG still, isolates corrupt HEIC, and downloads",
   });
   const uploads: string[] = [];
   page.on("request", (request) => { if (request.method() === "POST") uploads.push(request.url()); });
-  const photoInput = page.locator('input[type="file"]');
-  // Await the actual client handler before simulating a native WebKit file selection.
-  await expect(photoInput).toHaveAttribute("data-upload-client-ready", "true", { timeout: 20_000 });
+  const photoInput = await readyHeicUploadInput(page);
   await photoInput.setInputFiles([
     { name: "CURRENT.JPG", mimeType: "image/jpeg", buffer: Buffer.from(jpeg, "base64") },
     // Add the Live Photo companion separately: WebKit may discard the entire\n    // mixed file-input selection when a video is supplied alongside images.\n    // The picker should receive image files only; companion handling is tested\n    // through the drag-and-drop import path.\n
@@ -117,10 +133,11 @@ test("desktop drop imports a photo batch and ZIP preserves unique JPEG names", a
   await page.goto("/heic-to-jpeg");
   // A synthetic DragEvent cannot queue against an unhydrated React upload handler.
   // Use the same existing readiness contract as the native picker test.
-  await expect(page.locator('input[type="file"]')).toHaveAttribute(
-    "data-upload-client-ready", "true", { timeout: 20_000 },
-  );
-  await page.locator(".l2-upload-stage").evaluate(async (element) => {
+  await readyHeicUploadInput(page);
+  await page
+    .locator('.l2-upload-stage:has(#heic-photo-upload[data-upload-client-ready="true"])')
+    .first()
+    .evaluate(async (element) => {
     const canvas = document.createElement("canvas"); canvas.width = 32; canvas.height = 16;
     canvas.getContext("2d")!.fillRect(0,0,32,16);
     const blob = await new Promise<Blob>((resolve) => canvas.toBlob((value) => resolve(value!), "image/jpeg"));
@@ -174,8 +191,7 @@ test("batch controls remove a selected file and convert-more resets cleanly", as
     canvas.getContext("2d")!.fillRect(0, 0, 20, 12);
     return canvas.toDataURL("image/jpeg").split(",")[1];
   });
-  const input = page.locator('input[type="file"]');
-  await expect(input).toHaveAttribute("data-upload-client-ready", "true", { timeout: 20_000 });
+  const input = await readyHeicUploadInput(page);
   await input.setInputFiles([
     { name: "keep.JPG", mimeType: "image/jpeg", buffer: Buffer.from(jpeg, "base64") },
     { name: "remove.JPG", mimeType: "", buffer: Buffer.from(jpeg, "base64") },
@@ -198,10 +214,11 @@ test("unsupported drop is explained instead of disappearing silently", async ({ 
   // A synthetic drag event does not replay if emitted before React has
   // attached the upload handler. Use the same readiness contract as the
   // passing multi-photo drag test; do not weaken the error assertion.
-  await expect(page.locator('input[type="file"]')).toHaveAttribute(
-    "data-upload-client-ready", "true", { timeout: 20_000 },
-  );
-  await page.locator(".l2-upload-stage").evaluate((element) => {
+  await readyHeicUploadInput(page);
+  await page
+    .locator('.l2-upload-stage:has(#heic-photo-upload[data-upload-client-ready="true"])')
+    .first()
+    .evaluate((element) => {
     const transfer = new DataTransfer();
     transfer.items.add(new File(["not an image"], "notes.txt", { type: "text/plain" }));
     element.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer }));
@@ -221,8 +238,7 @@ test("full-resolution HEIC exports the primary image instead of its embedded 115
     const qualityPage = await page.context().newPage();
     try {
     await qualityPage.goto("/heic-to-jpeg");
-    const qualityInput = qualityPage.locator('input[type="file"]');
-    await expect(qualityInput).toHaveAttribute("data-upload-client-ready", "true", { timeout: 20_000 });
+    const qualityInput = await readyHeicUploadInput(qualityPage);
     await qualityInput.setInputFiles(fixture!);
     await expect(qualityPage.getByRole("heading", { name: "1 photo detected" })).toBeVisible();
     await qualityPage.getByLabel("Quality").selectOption(quality);
@@ -263,8 +279,7 @@ test("full-resolution batch isolates corruption and ZIP keeps full JPEG dimensio
 
   const heic = await readFile(fixture!);
   await page.goto("/heic-to-jpeg");
-  const batchInput = page.locator('input[type="file"]');
-  await expect(batchInput).toHaveAttribute("data-upload-client-ready", "true", { timeout: 20_000 });
+  const batchInput = await readyHeicUploadInput(page);
   await batchInput.setInputFiles([
     { name: "FULL_A.HEIC", mimeType: "image/heic", buffer: heic },
     { name: "BROKEN.HEIC", mimeType: "image/heic", buffer: Buffer.from("corrupt input") },
@@ -304,8 +319,7 @@ test("malicious HEIF structures fail per-file before poisoning the next valid co
   const { itemFlood, auxCycle, longReferenceChain } = maliciousHeifFixtures();
 
   await page.goto("/heic-to-jpeg");
-  const securityInput = page.locator('input[type="file"]');
-  await expect(securityInput).toHaveAttribute("data-upload-client-ready", "true", { timeout: 20_000 });
+  const securityInput = await readyHeicUploadInput(page);
   await securityInput.setInputFiles([
     { name: "ITEM-FLOOD.HEIC", mimeType: "image/heic", buffer: itemFlood },
     { name: "AUX-CYCLE.HEIC", mimeType: "image/heic", buffer: auxCycle },

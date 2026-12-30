@@ -1,7 +1,26 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { PDFDocument } from "pdf-lib";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
+
+// Duplicate-locator guard (2026-12-29, run 52424103838 admin job):
+// during hydration #compress-pdf-upload can transiently exist twice in
+// the DOM, so the bare id locator fails Playwright strict mode even
+// though the page is healthy and a rerun passes. Scope to the hydrated
+// input only -- the one whose real client handler has attached
+// (data-upload-client-ready="true") -- and take the first such match,
+// then set files on that same locator. The readiness assertion and its
+// 30s timeout are unchanged; only the duplicate transient can no
+// longer fail it.
+async function readyCompressUploadInput(page: Page): Promise<Locator> {
+  const input = page
+    .locator('#compress-pdf-upload[data-upload-client-ready="true"]')
+    .first();
+  await expect(input).toHaveAttribute("data-upload-client-ready", "true", {
+    timeout: 30_000,
+  });
+  return input;
+}
 
 test.describe("PDF Tools discovery", () => {
 
@@ -209,12 +228,8 @@ test.describe("PDF Tools discovery", () => {
     // silently (proven in #772 CI trace: no pdf.js chunk was ever
     // requested and the upload stage stayed empty). Wait for the real
     // client-readiness marker the upload stage sets after hydration.
-    await expect(page.locator("#compress-pdf-upload")).toHaveAttribute(
-      "data-upload-client-ready",
-      "true",
-      { timeout: 30_000 },
-    );
-    await page.locator("#compress-pdf-upload").setInputFiles({
+    const compressInput = await readyCompressUploadInput(page);
+    await compressInput.setInputFiles({
       name: "phase1-mixed-content.pdf",
       mimeType: "application/pdf",
       buffer: Buffer.from(inputBytes),
@@ -272,12 +287,8 @@ test.describe("PDF Tools discovery", () => {
     // silently (proven in #772 CI trace: no pdf.js chunk was ever
     // requested and the upload stage stayed empty). Wait for the real
     // client-readiness marker the upload stage sets after hydration.
-    await expect(page.locator("#compress-pdf-upload")).toHaveAttribute(
-      "data-upload-client-ready",
-      "true",
-      { timeout: 30_000 },
-    );
-    await page.locator("#compress-pdf-upload").setInputFiles({
+    const compressInput = await readyCompressUploadInput(page);
+    await compressInput.setInputFiles({
       name: "phase1-form-preservation.pdf",
       mimeType: "application/pdf",
       buffer: sourceBytes,

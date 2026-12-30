@@ -21,6 +21,7 @@ const FORM_ACTIONS_BY_PAGE: Record<string, string[]> = {
   "app/admin/(protected)/errors/page.tsx": [
     "acknowledgeErrorLog",
     "markErrorFixDeployed",
+    "markErrorGroupFixDeployed",
     "resolveErrorLog",
     "ignoreErrorLog",
     "reopenErrorLog",
@@ -31,7 +32,7 @@ const FORM_ACTIONS_BY_PAGE: Record<string, string[]> = {
   "app/admin/(protected)/tools/page.tsx": ["updateTool"],
 };
 
-test("A1 inventory: exactly the 20 known admin server actions exist", () => {
+test("A1 inventory: exactly the 21 known admin server actions exist", () => {
   const actionFiles = [
     "app/admin/(protected)/announcements/actions.ts",
     "app/admin/(protected)/errors/actions.ts",
@@ -54,6 +55,7 @@ test("A1 inventory: exactly the 20 known admin server actions exist", () => {
     "deleteStoredBackupAction",
     "ignoreErrorLog",
     "markErrorFixDeployed",
+    "markErrorGroupFixDeployed",
     "previewBackupFile",
     "reopenErrorLog",
     "resolveErrorLog",
