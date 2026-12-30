@@ -7,6 +7,11 @@ name: Forge Security (report-only)
 # owner-approved policy step after false positives are tuned with recorded
 # reasons. This workflow has read-only repository access and no production
 # access of any kind.
+# Tuning (2026-12-30, docs/FORGE_SECURITY_TUNING.md): summaries list every
+# finding and scan error by rule/path so nothing hides behind a count, and
+# Trivy applies only the per-CVE, purl-scoped, expiring suppressions in
+# .trivyignore.yaml with --show-suppressed so suppressed items stay visible
+# in the report. Still report-only; no gating in this step.
 
 on:
   pull_request:
@@ -22,6 +27,8 @@ on:
       - "package-lock.json"
       - ".github/workflows/forge-security.yml"
       - "tests/forge-security-workflow.test.ts"
+      - ".trivyignore.yaml"
+      - "docs/FORGE_SECURITY_TUNING.md"
   schedule:
     # Weekly Monday 02:00 UTC = 07:30 IST.
     - cron: "0 2 * * 1"
@@ -81,9 +88,24 @@ jobs:
           import json
           with open("security-reports/semgrep.json") as fh:
               report = json.load(fh)
-          print(f"Semgrep findings: {len(report.get('results', []))}")
-          print(f"Semgrep scan errors: {len(report.get('errors', []))}")
+          results = report.get('results') or []
+          errors = report.get('errors') or []
+          print(f"Semgrep findings: {len(results)}")
+          for r in results[:50]:
+              line = (r.get('start') or {}).get('line')
+              severity = (r.get('extra') or {}).get('severity')
+              print(f"- [{severity}] {r.get('check_id')} {r.get('path')}:{line}")
+          if len(results) > 50:
+              print(f"- ... and {len(results) - 50} more in the artifact")
+          print(f"Semgrep scan errors: {len(errors)}")
+          for e in errors:
+              kind = e.get('type')
+              kind = kind[0] if isinstance(kind, list) and kind else kind
+              print(f"- scan error [{kind}] {e.get('path')}")
           PY
+            if python3 -c "import json,sys; sys.exit(0 if json.load(open('security-reports/semgrep.json')).get('errors') else 1)"; then
+              echo "::warning::Semgrep reported scan errors; see the step summary and docs/FORGE_SECURITY_TUNING.md"
+            fi
           else
             echo "Semgrep report file was not produced; see job log." >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -131,6 +153,8 @@ jobs:
           "$RUNNER_TEMP/trivy" fs \
             --scanners vuln,secret,misconfig \
             --severity CRITICAL,HIGH \
+            --ignorefile .trivyignore.yaml \
+            --show-suppressed \
             --exit-code 0 \
             --format json \
             --output security-reports/trivy.json \
@@ -150,9 +174,12 @@ jobs:
           with open(path) as fh:
               report = json.load(fh)
           for result in report.get("Results") or []:
-              for finding in result.get("Secrets") or []:
-                  finding.pop("Match", None)
-                  finding.pop("Code", None)
+              for key, value in list(result.items()):
+                  if isinstance(value, list):
+                      for finding in value:
+                          if isinstance(finding, dict):
+                              finding.pop("Match", None)
+                              finding.pop("Code", None)
           with open(path, "w") as fh:
               json.dump(report, fh)
           PY
@@ -161,11 +188,39 @@ jobs:
           with open("security-reports/trivy.json") as fh:
               report = json.load(fh)
           counts = {"Vulnerabilities": 0, "Secrets": 0, "Misconfigurations": 0}
+          suppressed = 0
+          lines = []
           for result in report.get("Results") or []:
               for key in counts:
                   counts[key] += len(result.get(key) or [])
+              for m in result.get("ExperimentalModifiedFindings") or []:
+                  suppressed += 1
+                  f = m.get("Finding") or {}
+                  lines.append(
+                      f"- [suppressed:{m.get('Status')}] "
+                      f"{f.get('VulnerabilityID') or f.get('RuleID') or f.get('ID')} "
+                      f"{f.get('PkgName', '')} {f.get('InstalledVersion', '')} "
+                      f"({m.get('Source')})")
+              for v in result.get("Vulnerabilities") or []:
+                  lines.append(
+                      f"- [{v.get('Severity')}] {v.get('VulnerabilityID')} "
+                      f"{v.get('PkgName')} {v.get('InstalledVersion')} "
+                      f"fixed in {v.get('FixedVersion')} ({result.get('Target')})")
+              for f in result.get("Secrets") or []:
+                  lines.append(
+                      f"- [secret:{f.get('Severity')}] {f.get('RuleID')} "
+                      f"{result.get('Target')}:{f.get('StartLine')}")
+              for m in result.get("Misconfigurations") or []:
+                  lines.append(
+                      f"- [misconfig:{m.get('Severity')}] {m.get('ID')} "
+                      f"{result.get('Target')}")
           for key, value in counts.items():
               print(f"Trivy {key.lower()} (CRITICAL,HIGH): {value}")
+          print(f"Trivy suppressed by .trivyignore.yaml (shown, not hidden): {suppressed}")
+          for line in lines[:50]:
+              print(line)
+          if len(lines) > 50:
+              print(f"- ... and {len(lines) - 50} more in the artifact")
           PY
           else
             echo "Trivy report file was not produced; see job log." >> "$GITHUB_STEP_SUMMARY"
