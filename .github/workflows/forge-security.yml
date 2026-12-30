@@ -193,9 +193,14 @@ jobs:
           for result in report.get("Results") or []:
               for key in counts:
                   counts[key] += len(result.get(key) or [])
-              for key, value in result.items():
-                  if "suppress" in key.lower() and isinstance(value, list):
-                      suppressed += len(value)
+              for m in result.get("ExperimentalModifiedFindings") or []:
+                  suppressed += 1
+                  f = m.get("Finding") or {}
+                  lines.append(
+                      f"- [suppressed:{m.get('Status')}] "
+                      f"{f.get('VulnerabilityID') or f.get('RuleID') or f.get('ID')} "
+                      f"{f.get('PkgName', '')} {f.get('InstalledVersion', '')} "
+                      f"({m.get('Source')})")
               for v in result.get("Vulnerabilities") or []:
                   lines.append(
                       f"- [{v.get('Severity')}] {v.get('VulnerabilityID')} "
