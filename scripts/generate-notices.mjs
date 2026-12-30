@@ -15,8 +15,9 @@
  *     is headed INCOMPLETE and must never be shipped publicly.
  *   node scripts/generate-notices.mjs [root] [outDir]
  *     Enforcing / fail-closed: writes NOTHING and exits 1 if any
- *     blocker exists (missing licence field/file, unreviewed
- *     copyleft/special licence, incomplete non-npm config).
+ *     blocker exists (missing licence field/file, oversize licence
+ *     file, unreviewed copyleft/special licence, incomplete
+ *     non-npm config).
  *
  * Both modes refuse an output directory under public/: licence
  * notices are incomplete/pending, and nothing in this slice may
@@ -105,23 +106,31 @@ const rootReal = existsSync(root) ? realpathSync(root) : root;
 // Licence/notice files at package root plus one level down (nested
 // texts such as pdfjs-dist standard_fonts/cmaps/iccs/wasm and
 // libheif-js libheif-wasm). Plain file reads only; symlinks escaping
-// the repo root are refused.
+// the repo root are refused. A licence file over MAX_FILE_BYTES is
+// never silently skipped (that could omit a nested text while another
+// licence file exists): it is reported as oversize and the caller
+// records a blocker instead of including the package.
 function licenceFiles(dir) {
   const found = [];
+  const oversize = [];
   const scan = (absDir, relPrefix) => {
     for (const entry of readdirSync(absDir, { withFileTypes: true })) {
       const abs = join(absDir, entry.name);
       if (entry.isDirectory()) {
         if (relPrefix === "" && entry.name !== "node_modules") scan(abs, `${entry.name}/`);
       } else if (LICENCE_FILE.test(entry.name)) {
-        if (statSync(abs).size > MAX_FILE_BYTES) continue;
+        const size = statSync(abs).size;
+        if (size > MAX_FILE_BYTES) { oversize.push({ file: relPrefix + entry.name, size }); continue; }
         if (!realpathSync(abs).startsWith(rootReal + sep)) continue;
         found.push({ file: relPrefix + entry.name, text: readFileSync(abs, "utf8").trim() });
       }
     }
   };
   scan(dir, "");
-  return found.sort((a, b) => a.file.localeCompare(b.file));
+  return {
+    texts: found.sort((a, b) => a.file.localeCompare(b.file)),
+    oversize: oversize.sort((a, b) => a.file.localeCompare(b.file)),
+  };
 }
 
 const histogram = {};
@@ -142,7 +151,12 @@ for (const [path, meta] of Object.entries(packages)) {
   }
   const dir = join(root, path);
   if (!existsSync(dir)) { blockers.push({ kind: "not-installed", ...entry, detail: "run npm ci first" }); continue; }
-  const texts = licenceFiles(dir);
+  const { texts, oversize } = licenceFiles(dir);
+  if (oversize.length > 0) {
+    blockers.push({ kind: "licence-file-oversize", ...entry,
+      detail: `licence file(s) exceed ${MAX_FILE_BYTES} bytes and were not read: ${oversize.map((o) => `${o.file} (${o.size} bytes)`).join(", ")}; package not included until reviewed` });
+    continue;
+  }
   if (texts.length === 0) { blockers.push({ kind: "no-licence-file", ...entry }); continue; }
   included.push({ ...entry, integrity: meta.integrity ?? null, licenceFiles: texts.map((t) => t.file), texts });
 }

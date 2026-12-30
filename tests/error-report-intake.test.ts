@@ -30,7 +30,7 @@ test("global boundary reports canonicalise to one fixed category without raw sta
   }
 });
 
-test("non-global reports pass through unchanged so genuine detail stays visible", () => {
+test("non-global boundary reports keep fixed category and route, raw stack dropped", () => {
   const fields = {
     message: "PDF tool render failure",
     stack: "stack",
@@ -38,7 +38,7 @@ test("non-global reports pass through unchanged so genuine detail stays visible"
     component: "PdfToolError",
     source: "error_boundary",
   };
-  assert.deepEqual(canonicalizeErrorIntake(fields), fields);
+  assert.deepEqual(canonicalizeErrorIntake(fields), { ...fields, stack: null });
   // A caller merely naming itself GlobalError outside the boundary
   // source is not canonicalised away.
   const impostor = { ...fields, source: "client", component: "GlobalError" };
@@ -73,4 +73,20 @@ test("database RPC caps untrusted critical claims and preserves trusted critical
   assert.match(migration, /actor_limit constant integer := 40/);
   assert.match(migration, /anonymous_global_limit constant integer := 200/);
   assert.match(migration, /grant execute on function public\.record_error_event/);
+});
+
+test("chunk failures and pdf-tools boundary canonicalise to fixed categories", () => {
+  const chunk = canonicalizeErrorIntake({
+    message: "Failed to fetch dynamically imported module: https://lumeo.in/_next/static/chunks/old.js",
+    stack: "raw", route: "/pdf/split", component: null, source: "unhandled_rejection",
+  });
+  assert.equal(chunk.message, "Stale app version (chunk load failure)");
+  assert.equal(chunk.stack, null);
+  assert.equal(chunk.route, null);
+  const tools = canonicalizeErrorIntake({
+    message: "raw volatile text", stack: "raw", route: "/pdf-tools",
+    component: "PdfToolsError", source: "error_boundary",
+  });
+  assert.equal(tools.message, "PDF tools catalog render failure");
+  assert.equal(tools.stack, null);
 });

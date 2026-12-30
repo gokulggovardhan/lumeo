@@ -9,11 +9,13 @@ import { AdminSubmitButton } from "@/components/admin/AdminSubmitButton";
 import { requireAdmin } from "@/lib/admin/auth";
 import { sanitizeErrorDiagnostic } from "@/lib/admin/error-display";
 import { getErrorLogPage, getErrorLogSummary } from "@/lib/admin/errors";
+import { groupOpenErrors } from "@/lib/admin/error-groups";
 import { AdminActionForm } from "@/components/admin/AdminActionForm";
 import {
   acknowledgeErrorLog,
   ignoreErrorLog,
   markErrorFixDeployed,
+  markErrorGroupFixDeployed,
   reopenErrorLog,
   resolveErrorLog,
 } from "@/app/admin/(protected)/errors/actions";
@@ -109,9 +111,15 @@ export default async function ErrorsPage({
     ? (params.sort as (typeof sorts)[number])
     : "recent";
 
-  const [summary, logs] = await Promise.all([
+  const [summary, logs, openLogs, ackLogs] = await Promise.all([
     getErrorLogSummary(),
     getErrorLogPage(PAGE_SIZE, (page - 1) * PAGE_SIZE, { status, severity, source, search, route, sort }),
+    getErrorLogPage(100, 0, { status: "open" }),
+    getErrorLogPage(100, 0, { status: "acknowledged" }),
+  ]);
+  const errorGroups = groupOpenErrors([
+    ...(openLogs.error ? [] : openLogs.data.rows),
+    ...(ackLogs.error ? [] : ackLogs.data.rows),
   ]);
 
   if (summary.error || logs.error) {
@@ -157,6 +165,28 @@ export default async function ErrorsPage({
         <AdminMetricCard label="Legacy resolved" value={summary.data.legacyResolvedCount} detail="Resolved before verification existed." tone="neutral" />
         <AdminMetricCard label="Occurrences" value={summary.data.totalOccurrences} detail="All errors, all time." tone="neutral" />
       </div>
+
+      {errorGroups.length > 0 && (
+        <AdminSectionCard title="Open groups" description="One fix per group. Stale groups (not seen 7+ days) can record the deployed fix together; then 24h clean verification. Recent groups: investigate per row.">
+          <ul className="space-y-3">
+            {errorGroups.map((group) => (
+              <li key={group.key} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] px-4 py-3">
+                <span className="text-sm text-[var(--text-primary)]">
+                  <strong>{group.label}</strong> · {group.rows} rows · {group.occurrences} occurrences · last seen {formatAdminDateTime(group.lastSeenAt)}
+                </span>
+                {canManage && group.staleEligible ? (
+                  <AdminActionForm action={markErrorGroupFixDeployed}>
+                    <input type="hidden" name="ids" value={group.ids.join(",")} />
+                    <AdminSubmitButton variant="primary" pendingLabel="Saving...">Mark group fix deployed</AdminSubmitButton>
+                  </AdminActionForm>
+                ) : (
+                  <span className="text-sm text-[var(--text-secondary)]">{group.staleEligible ? "Stale" : "Recent — investigate"}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </AdminSectionCard>
+      )}
 
       <AdminSectionCard title="Filters">
         <form method="get" className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
