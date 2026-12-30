@@ -36,6 +36,8 @@ test("triggers stay bounded: PR paths, weekly, manual", () => {
     "package-lock.json",
     ".github/workflows/forge-security.yml",
     "tests/forge-security-workflow.test.ts",
+    ".trivyignore.yaml",
+    "docs/FORGE_SECURITY_TUNING.md",
   ]) {
     assert.ok(workflow.includes(`- "${path}"`), `PR path ${path}`);
   }
@@ -95,4 +97,44 @@ test("no production access, credentials, or extra scanners", () => {
   assert.doesNotMatch(workflow, /\bdeploy/i);
   assert.doesNotMatch(workflow, /\bKV\b/);
   assert.doesNotMatch(workflow, /strix/i);
+});
+
+test("summaries list findings and scan errors, not counts only", () => {
+  // Tuning 2026-12-30: a count alone hid the Semgrep PartialParsing
+  // coverage gap on EditPdfTool.tsx. Every finding/error is listed by
+  // rule and path in the step summary, and scan errors warn visibly.
+  assert.match(workflow, /scan error \[/);
+  assert.match(workflow, /::warning::Semgrep reported scan errors/);
+  assert.match(workflow, /VulnerabilityID/);
+  assert.match(workflow, /suppressed by \.trivyignore\.yaml \(shown, not hidden\)/);
+});
+
+test("trivy suppressions are per-CVE, scoped, stated and expiring", () => {
+  assert.match(workflow, /--ignorefile \.trivyignore\.yaml/);
+  assert.match(workflow, /--show-suppressed/);
+  const ignore = read(".trivyignore.yaml");
+  const ledger = read("docs/FORGE_SECURITY_TUNING.md");
+  // No wildcards or blanket ignores anywhere in the suppression file.
+  assert.doesNotMatch(ignore, /\*/);
+  const ids = [...ignore.matchAll(/- id: (CVE-[\d-]+)/g)].map((m) => m[1]);
+  assert.deepEqual(ids.sort(), [
+    "CVE-2026-109383",
+    "CVE-2026-109829",
+    "CVE-2026-109869",
+    "CVE-2026-140009",
+    "CVE-2026-87018",
+  ]);
+  // Every entry carries an exact purl scope, the lockfile path, a
+  // statement and the same short expiry recorded in the ledger.
+  assert.equal(ignore.match(/purls:/g)?.length, ids.length);
+  assert.equal(ignore.match(/pkg:npm\/(undici|ws)@/g)?.length, 6);
+  assert.equal(ignore.match(/- "package-lock\.json"/g)?.length, ids.length);
+  assert.equal(ignore.match(/statement: "/g)?.length, ids.length);
+  assert.equal(ignore.match(/expired_at: 2027-01-29/g)?.length, ids.length);
+  for (const id of ids) {
+    assert.ok(ledger.includes(id), `ledger records ${id}`);
+  }
+  assert.match(ledger, /PartialParsing/);
+  assert.match(ledger, /components\/pdf\/EditPdfTool\.tsx:8940/);
+  assert.match(ledger, /2027-01-29/);
 });
