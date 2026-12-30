@@ -1,0 +1,44 @@
+# Forge Security tuning suppressions (2026-12-30).
+# Every entry is one CVE, scoped to the exact package version (purl) and
+# lockfile, with a statement and a short expiry. No wildcards, no blanket
+# ignores. The workflow passes --show-suppressed, so suppressed findings
+# stay visible in the report artifact. Evidence and review rules:
+# docs/FORGE_SECURITY_TUNING.md. When an entry expires the finding returns
+# to the report and must be re-triaged, not silently renewed.
+vulnerabilities:
+  - id: CVE-2026-109383
+    purls:
+      - "pkg:npm/undici@7.29.1"
+    paths:
+      - "package-lock.json"
+    statement: "Dev-tooling only: undici 7.29.1 is pinned by miniflare 5.20261019.2-beta under the @cloudflare/vite-plugin devDependency; not a root dependency and not in the production Worker/browser bundle. Dependabot scope: development. Fix is the upstream vite-plugin/miniflare bump to undici 7.30.1+."
+    expired_at: 2027-01-29
+  - id: CVE-2026-109829
+    purls:
+      - "pkg:npm/undici@7.29.1"
+    paths:
+      - "package-lock.json"
+    statement: "Dev-tooling only: undici 7.29.1 is pinned by miniflare 5.20261019.2-beta under the @cloudflare/vite-plugin devDependency; not a root dependency and not in the production Worker/browser bundle. Dependabot scope: development. Fix is the upstream vite-plugin/miniflare bump to undici 7.30.1+."
+    expired_at: 2027-01-29
+  - id: CVE-2026-109869
+    purls:
+      - "pkg:npm/undici@7.29.1"
+    paths:
+      - "package-lock.json"
+    statement: "Dev-tooling only: undici 7.29.1 is pinned by miniflare 5.20261019.2-beta under the @cloudflare/vite-plugin devDependency; not a root dependency and not in the production Worker/browser bundle. Dependabot scope: development. Fix is the upstream vite-plugin/miniflare bump to undici 7.30.1+."
+    expired_at: 2027-01-29
+  - id: CVE-2026-87018
+    purls:
+      - "pkg:npm/undici@7.29.1"
+    paths:
+      - "package-lock.json"
+    statement: "Dev-tooling only: undici 7.29.1 is pinned by miniflare 5.20261019.2-beta under the @cloudflare/vite-plugin devDependency; not a root dependency and not in the production Worker/browser bundle. Dependabot scope: development. Fix is the upstream vite-plugin/miniflare bump to undici 7.30.1+."
+    expired_at: 2027-01-29
+  - id: CVE-2026-140009
+    purls:
+      - "pkg:npm/ws@8.21.0"
+      - "pkg:npm/ws@8.22.0"
+    paths:
+      - "package-lock.json"
+    statement: "Dev-tooling only: ws 8.21.0 is pinned by miniflare 5.20261019.2-beta and ws 8.22.0 by @cloudflare/vite-plugin 1.65.0, both under devDependencies; not a root dependency and not in the production Worker/browser bundle (production has no Node ws server). Fix is the upstream bump to ws 8.23.0+; the wrangler subtree already carries ws 8.23.1."
+    expired_at: 2027-01-29
