@@ -21,3 +21,16 @@ test("other React, dynamic-import and application errors remain reportable", () 
     assert.equal(isNonActionableGlobalClientError(message), false, message);
   }
 });
+
+import { isStaleChunkLoadError } from "../lib/errors/classification.ts";
+
+test("stale-deploy chunk failures are classified for recovery, not incidents", () => {
+  for (const message of [
+    "Failed to fetch dynamically imported module: https://lumeo.in/_next/static/chunks/WhLawVT5.js",
+    "ChunkLoadError: Loading chunk 42 failed",
+    "Importing a module script failed.",
+    "TypeError: Failed to resolve module specifier '/_next/static/media/pdf.worker.mjs'",
+  ]) assert.equal(isStaleChunkLoadError(message), true, message);
+  for (const message of ["TypeError: Cannot read properties of undefined", "PDF tool render failure"])
+    assert.equal(isStaleChunkLoadError(message), false, message);
+});
