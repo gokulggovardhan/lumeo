@@ -689,8 +689,8 @@ test("unified header and status bar preserve the Sign page and download the curr
   await expect(
     page.getByRole("heading", { name: "Organize PDF", exact: true }),
   ).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "Undo", exact: true })).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "Redo", exact: true })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Revert workspace revision", exact: true })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Restore workspace revision", exact: true })).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Start new", exact: true })).toBeVisible();
 
   const status = page.locator("[data-workspace-status-bar]");
