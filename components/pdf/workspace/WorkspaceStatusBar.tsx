@@ -141,7 +141,7 @@ export function WorkspaceStatusBar() {
               onClick={() =>
                 updateViewContext({ zoom: 1, fitMode: "fit-width" })
               }
-              className="lumeo-focus-ring inline-flex min-h-11 items-center rounded-[var(--radius-md)] px-2 text-[11px] font-extrabold text-[var(--text-secondary)] transition hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)] aria-pressed:bg-[var(--surface-selected)] aria-pressed:text-[var(--text-primary)]"
+              className="lumeo-focus-ring inline-flex min-h-11 items-center rounded-[var(--radius-md)] px-2 text-[11px] font-extrabold text-[var(--text-secondary)] transition hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)] aria-pressed:text-[var(--text-primary)] aria-pressed:ring-1 aria-pressed:ring-[var(--lumeo-gold)]"
             >
               Fit width
             </button>
@@ -152,7 +152,7 @@ export function WorkspaceStatusBar() {
               onClick={() =>
                 updateViewContext({ zoom: 1, fitMode: "fit-page" })
               }
-              className="lumeo-focus-ring inline-flex min-h-11 items-center rounded-[var(--radius-md)] px-2 text-[11px] font-extrabold text-[var(--text-secondary)] transition hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)] aria-pressed:bg-[var(--surface-selected)] aria-pressed:text-[var(--text-primary)]"
+              className="lumeo-focus-ring inline-flex min-h-11 items-center rounded-[var(--radius-md)] px-2 text-[11px] font-extrabold text-[var(--text-secondary)] transition hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)] aria-pressed:text-[var(--text-primary)] aria-pressed:ring-1 aria-pressed:ring-[var(--lumeo-gold)]"
             >
               Fit page
             </button>
