@@ -7,6 +7,7 @@ import {
   beginWorkspaceExport,
   completeWorkspaceExport,
   failWorkspaceExport,
+  type DocumentSession,
 } from "@/lib/pdf/workspace/session";
 import { useWorkspaceDocument } from "./WorkspaceDocumentProvider";
 
@@ -42,7 +43,16 @@ export function useWorkspaceDownload() {
       const safeName = workspaceDownloadFileName(
         requestedName ?? document.revision.fileName,
       );
-      let exporting = document.session;
+      const previousArea = document.session.state.activeArea;
+      let exporting: DocumentSession = document.session;
+      // Export lifecycle stamps activeArea "export"; a header download
+      // must not move the user out of their current area (mobile nav
+      // current state, funnel analytics), so restore it afterwards.
+      // On Finish previousArea is already "export": behaviour identical.
+      const restoreArea = (session: DocumentSession): DocumentSession => ({
+        ...session,
+        state: { ...session.state, activeArea: previousArea },
+      });
 
       try {
         const file = fileForCurrentRevision();
@@ -61,13 +71,13 @@ export function useWorkspaceDownload() {
         link.remove();
         window.setTimeout(() => URL.revokeObjectURL(url), 0);
 
-        replaceSession(completeWorkspaceExport(exporting));
+        replaceSession(restoreArea(completeWorkspaceExport(exporting)));
         setDownloaded(true);
         trackAnalytics({ eventName: "workspace_completed" });
         return true;
       } catch {
         try {
-          replaceSession(failWorkspaceExport(exporting));
+          replaceSession(restoreArea(failWorkspaceExport(exporting)));
         } catch {
           // The export may have failed before an exporting state existed.
         }
