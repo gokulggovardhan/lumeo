@@ -40,7 +40,7 @@ function routeBlock(route: string): string {
 }
 
 test("pilot route set is exactly the 3 non-protected tools", () => {
-  const routes = [...component.matchAll(/^ {2}"(\/[^"]+)": \{/gm)].map(
+  const routes: string[] = [...component.matchAll(/^ {2}"(\/[^"]+)": \{/gm)].map(
     (match) => match[1],
   );
   assert.deepEqual(routes, PILOT.map((entry) => entry.route));
