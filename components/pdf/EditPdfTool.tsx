@@ -1320,7 +1320,9 @@ export default function EditPdfTool({ initialFile = null }: { initialFile?: File
       ? Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, viewContext.zoom))
       : 1;
   const zoomRef = useRef(zoom);
-  zoomRef.current = zoom;
+  useEffect(() => {
+    zoomRef.current = zoom;
+  }, [zoom]);
   const setZoom = useCallback(
     (updater: number | ((current: number) => number)) => {
       const requested =
