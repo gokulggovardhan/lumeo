@@ -4,11 +4,22 @@ import test from "node:test";
 
 const read=(p:string)=>readFileSync(p,"utf8");
 
-test("public documents do not use Cloudflare HTML Cache API",()=>{
+test("public documents use only the bounded owner-approved edge cache",()=>{
+  // Error 1102 Batch 1 (owner-approved 2027-01-01): /pdf is in the
+  // public allowlist with 60s fresh + 300s stale-while-revalidate,
+  // build-SHA keys and admin purge; rendering and security headers
+  // are unchanged, and nothing outside the allowlist is cached.
   const worker=read("worker/index.ts");
-  assert.doesNotMatch(worker,/caches\.default|edgeCache\.|publicHtmlCacheKey|publicHtmlCacheStorageCopy/);
+  assert.match(worker,/handlePublicEdgeCache\(request, render/);
+  assert.match(worker,/isAdminMutationRequest\(originalRequest, response\)/);
   assert.match(worker,/handler\.fetch\(\.\.\.args\)/);
-  assert.match(worker,/withProductionSecurityHeaders\(request, response\)/);
+  assert.match(worker,/withProductionSecurityHeaders\(request, cachedResponse\)/);
+  const cache=read("worker/public-html-cache.ts");
+  assert.match(cache,/PUBLIC_CACHE_FRESH_SECONDS = 60/);
+  assert.match(cache,/PUBLIC_CACHE_STALE_SECONDS = 300/);
+  assert.match(cache,/"\/pdf",/);
+  assert.doesNotMatch(cache,/"\/admin/);
+  assert.doesNotMatch(cache,/"\/api\/build-info"/);
 });
 
 test("Workspace upload uses lightweight but identical shared upload primitives",()=>{
