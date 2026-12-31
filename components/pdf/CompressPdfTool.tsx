@@ -50,6 +50,7 @@ import {
   L2WorkspacePanel,
   L2WorkspaceToolbar,
   ToolActionBar,
+  useUnifiedWorkspaceChrome,
 } from "@/components/pdf/workspace/ToolWorkspace";
 import { AuraOptionCard, AuraSegmentedControl, AuraStatus } from "@/components/ui/Aura";
 import { FileIcon } from "@/components/ui/FileIcon";
@@ -258,6 +259,7 @@ function CompressIcon() {
 }
 
 export default function CompressPdfTool() {
+  const unifiedChrome = useUnifiedWorkspaceChrome();
   const { availability, track } = useAnalytics();
   const {
     continuationTarget,
@@ -1661,6 +1663,7 @@ export default function CompressPdfTool() {
           />
         ) : null}
         <L2WorkspaceHeader
+          preserveUnderUnifiedHeader
           title="Compressing your PDF"
           description={`${analysis.name} · ${formatFileSize(analysis.size)} · ${analysis.pageCount} page${analysis.pageCount === 1 ? "" : "s"}`}
         />
@@ -1721,7 +1724,9 @@ export default function CompressPdfTool() {
 
       <L2WorkspaceToolbar>
         <L2ToolbarButton onClick={resetTool}>Start new</L2ToolbarButton>
-        <span className="ml-auto text-xs font-bold text-[var(--text-subtle)]">{analysis.name}</span>
+        {!unifiedChrome ? (
+          <span className="ml-auto text-xs font-bold text-[var(--text-subtle)]">{analysis.name}</span>
+        ) : null}
       </L2WorkspaceToolbar>
 
       <L2WorkspaceGrid
