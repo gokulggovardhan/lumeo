@@ -1137,3 +1137,165 @@ test("Finish download surfaces sign honesty once per document, then downloads di
   await secondDownload;
   await expect(dialog).toHaveCount(0);
 });
+
+test("Finish secondary exports download text, JPG ZIP and Word without changing the revision", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/pdf", { waitUntil: "domcontentloaded" });
+  const upload = page
+    .locator('input[type="file"][data-upload-client-ready="true"]')
+    .first();
+  await expect(upload).toBeAttached({ timeout: 30_000 });
+  await upload.setInputFiles(TWO_PAGE_PDF);
+  await expect(
+    page.getByRole("heading", { name: "Choose your next step.", exact: true }),
+  ).toBeVisible({ timeout: 30_000 });
+
+  // Enter a workspace tool first; Finish is reached through the
+  // persistent workspace navigation (same pattern as the upload-once
+  // journey above), not from the choose-next-step screen.
+  await page.getByRole("button", { name: /^Pages/ }).click();
+  await expect(page).toHaveURL(/\/pdf\/organize$/);
+  await expect(page.locator("[data-workspace-lifecycle]")).toHaveAttribute(
+    "data-workspace-lifecycle",
+    "ready",
+    { timeout: 90_000 },
+  );
+  await clickWorkspaceNav(page, "Finish");
+  await expect(page).toHaveURL(/\/pdf\/finish$/);
+  const exportsSection = page.locator("[data-workspace-secondary-exports]");
+  await expect(exportsSection).toBeVisible({ timeout: 30_000 });
+  await expect(
+    exportsSection.getByRole("heading", { name: "Export another format" }),
+  ).toBeVisible();
+
+  const identity = page.locator("[data-workspace-document-identity]");
+  const revisionBefore = await identity.getAttribute(
+    "data-workspace-revision-number",
+  );
+  expect(revisionBefore).not.toBeNull();
+
+  // Extract text (.txt) from the current revision.
+  const textDownloadPromise = page.waitForEvent("download", {
+    timeout: 90_000,
+  });
+  await exportsSection
+    .getByRole("button", { name: "Download .txt", exact: true })
+    .click();
+  const textDownload = await textDownloadPromise;
+  expect(textDownload.suggestedFilename()).toMatch(/-text\.txt$/);
+  const textPath = await textDownload.path();
+  expect(textPath).not.toBeNull();
+  const textContent = await readFile(textPath!, "utf8");
+  expect(textContent).toContain("--- Page 1 ---");
+  expect(textContent).toContain("Employee record");
+  expect(textContent).toContain("Second page record");
+  await expect(exportsSection.getByText("Text download prepared.")).toBeVisible();
+  await expect(identity).toHaveAttribute(
+    "data-workspace-revision-number",
+    revisionBefore!,
+  );
+
+  // JPG images: all pages at 150 DPI in one ZIP.
+  const zipDownloadPromise = page.waitForEvent("download", {
+    timeout: 90_000,
+  });
+  await exportsSection
+    .getByRole("button", { name: "Download ZIP", exact: true })
+    .click();
+  const zipDownload = await zipDownloadPromise;
+  expect(zipDownload.suggestedFilename()).toMatch(/-pages\.zip$/);
+  const zipPath = await zipDownload.path();
+  expect(zipPath).not.toBeNull();
+  const zipBytes = await readFile(zipPath!);
+  expect(zipBytes.subarray(0, 2).toString("latin1")).toBe("PK");
+  await expect(
+    exportsSection.getByText("ZIP download prepared with 2 page images."),
+  ).toBeVisible();
+  await expect(identity).toHaveAttribute(
+    "data-workspace-revision-number",
+    revisionBefore!,
+  );
+
+  // Word (.docx) via the lazy browser conversion engine.
+  const wordDownloadPromise = page.waitForEvent("download", {
+    timeout: 90_000,
+  });
+  await exportsSection
+    .getByRole("button", { name: "Download .docx", exact: true })
+    .click();
+  const wordDownload = await wordDownloadPromise;
+  expect(wordDownload.suggestedFilename()).toMatch(/\.docx$/);
+  const wordPath = await wordDownload.path();
+  expect(wordPath).not.toBeNull();
+  const wordBytes = await readFile(wordPath!);
+  expect(wordBytes.subarray(0, 2).toString("latin1")).toBe("PK");
+  await expect(
+    exportsSection.getByText("Word download prepared."),
+  ).toBeVisible();
+  await expect(identity).toHaveAttribute(
+    "data-workspace-revision-number",
+    revisionBefore!,
+  );
+
+  // Failure isolation in reverse: the primary download still works
+  // after every side-export, and Finish is still functional.
+  const pdfDownloadPromise = page.waitForEvent("download", {
+    timeout: 90_000,
+  });
+  await page.getByRole("button", { name: "Download PDF" }).click();
+  const pdfDownload = await pdfDownloadPromise;
+  expect(pdfDownload.suggestedFilename()).toMatch(/\.pdf$/i);
+  const pdfPath = await pdfDownload.path();
+  const output = await PDFDocument.load(await readFile(pdfPath!));
+  expect(output.getPageCount()).toBe(2);
+});
+
+test("standalone Extract Text still extracts and downloads after engine extraction", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/pdf/extract-text", { waitUntil: "domcontentloaded" });
+  const upload = page
+    .locator('input[type="file"][data-upload-client-ready="true"]')
+    .first();
+  await expect(upload).toBeAttached({ timeout: 30_000 });
+  await upload.setInputFiles(TWO_PAGE_PDF);
+  await expect(page.getByText("2 pages extracted").first()).toBeVisible({
+    timeout: 90_000,
+  });
+  await expect(page.getByText(/Employee record/).first()).toBeVisible();
+
+  const downloadPromise = page.waitForEvent("download", { timeout: 30_000 });
+  await page.getByRole("button", { name: "Download .txt" }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/\.txt$/);
+  const content = await readFile((await download.path())!, "utf8");
+  expect(content).toContain("Employee record");
+  expect(content).toContain("Second page record");
+});
+
+test("standalone PDF to JPG still converts and downloads a ZIP after engine extraction", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/pdf/pdf-to-jpg", { waitUntil: "domcontentloaded" });
+  const upload = page
+    .locator('input[type="file"][data-upload-client-ready="true"]')
+    .first();
+  await expect(upload).toBeAttached({ timeout: 30_000 });
+  await upload.setInputFiles(TWO_PAGE_PDF);
+  const convert = page.getByRole("button", { name: "Convert to JPG" });
+  await expect(convert).toBeVisible({ timeout: 90_000 });
+  await convert.click();
+  const zipButton = page.getByRole("button", { name: "Download as ZIP" });
+  await expect(zipButton).toBeVisible({ timeout: 90_000 });
+
+  const downloadPromise = page.waitForEvent("download", { timeout: 30_000 });
+  await zipButton.click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/\.zip$/);
+  const bytes = await readFile((await download.path())!);
+  expect(bytes.subarray(0, 2).toString("latin1")).toBe("PK");
+});

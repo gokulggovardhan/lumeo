@@ -27,6 +27,12 @@ import { recordRecentFile } from "@/lib/recent-files";
 import { copyArrayBuffer } from "@/lib/pdf/arrayBuffer";
 import { normalizeRotation } from "@/lib/pdf/rotation";
 import {
+  PDF_IMAGE_LARGE_FILE_WARNING_BYTES,
+  PDF_IMAGE_VERY_LARGE_PAGE_COUNT,
+  renderPdfPagesToImagesFromDocument,
+  type RenderableDocument,
+} from "@/lib/pdf/pdfToImagesEngine";
+import {
   hasPdfMagicBytes,
   isPdfNamedFile,
   checkPdfFileSize,
@@ -53,8 +59,8 @@ type JpgPageResult = {
   downloaded: boolean;
 };
 
-const LARGE_FILE_WARNING_BYTES = 40 * 1024 * 1024;
-const VERY_LARGE_PAGE_COUNT = 150;
+const LARGE_FILE_WARNING_BYTES = PDF_IMAGE_LARGE_FILE_WARNING_BYTES;
+const VERY_LARGE_PAGE_COUNT = PDF_IMAGE_VERY_LARGE_PAGE_COUNT;
 const TOOL_SLUG = "pdf-to-jpg";
 const DOWNLOAD_STAGGER_MS = 300;
 const THUMBNAIL_SCALE = 0.3;
@@ -862,72 +868,39 @@ export default function PdfToJpgTool() {
     const inputSizeBucket = bucketFileSize(analysis.size);
     track({ eventName: "processing_started", toolSlug: TOOL_SLUG, inputSizeBucket });
 
-    // Declared outside the try block so the catch handler can revoke any
-    // blob URLs already created for earlier pages if a later page in this
-    // same batch fails -- those pages never reach setResults, so nothing
-    // else would ever revoke them.
-    const nextResults: JpgPageResult[] = [];
-
     try {
       const doc = pdfJsDocRef.current;
       if (!doc) throw new Error("Document is not ready. Please add the PDF again.");
 
-      const scale = selectedPreset.dpi / 72;
       const baseName = sanitizeFileStem(outputName || "lumeo-pages", "lumeo-pages");
-      const digits = String(analysis.pageCount).length;
-      const extension = outputFormat === "png" ? "png" : outputFormat === "webp" ? "webp" : "jpg";
-      const mimeType =
-        outputFormat === "png" ? "image/png" : outputFormat === "webp" ? "image/webp" : "image/jpeg";
-      let totalOutputSize = 0;
-
-      for (let index = 0; index < pages.length; index += 1) {
-        const pageNumber = pages[index];
-        setProgressDetail(`Rendering page ${index + 1} of ${pages.length}.`);
-
-        const page = await doc.getPage(pageNumber);
-        // Combine the PDF's own stored /Rotate metadata with any manual
-        // rotation the user applied on the picker grid, so the exported
-        // image reflects both.
-        const userRotation = rotationsRef.current[pageNumber] ?? 0;
-        const effectiveRotation = normalizeRotation(page.rotate + userRotation);
-        const viewport = page.getViewport({ scale, rotation: effectiveRotation });
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.max(1, Math.round(viewport.width));
-        canvas.height = Math.max(1, Math.round(viewport.height));
-        const context = canvas.getContext("2d", { alpha: false });
-        if (!context) throw new Error("Canvas is not supported in this browser.");
-        context.fillStyle = "#FFFFFF";
-        context.fillRect(0, 0, canvas.width, canvas.height);
-
-        const task = page.render({ canvas, canvasContext: context, viewport });
-        await renderPageWithTimeout(task, pageNumber);
-
-        const blob = await new Promise<Blob | null>((resolve) =>
-          outputFormat === "png" ? canvas.toBlob(resolve, mimeType) : canvas.toBlob(resolve, mimeType, quality),
-        );
-        if (blob && outputFormat === "webp" && blob.type !== "image/webp") {
-          throw new Error("WEBP export is not supported in this browser. Try JPG or PNG instead.");
-        }
-        canvas.width = 0;
-        canvas.height = 0;
-        if (!blob) throw new Error(`Page ${pageNumber} could not be exported.`);
-
-        const fileName =
-          pages.length === 1
-            ? `${baseName}.${extension}`
-            : `${baseName}-page-${String(pageNumber).padStart(digits, "0")}.${extension}`;
-
-        nextResults.push({
-          page: pageNumber,
-          url: URL.createObjectURL(blob),
-          blob,
-          fileName,
-          size: blob.size,
-          downloaded: false,
-        });
-        totalOutputSize += blob.size;
-        setProgressCurrent(index + 1);
-      }
+      // Shared engine (lib/pdf/pdfToImagesEngine.ts): sequential
+      // render, stored+user rotation, white fill, render timeout,
+      // canvas zeroing, and blob-URL revocation for the whole batch
+      // if any page fails -- identical to the loop that used to live
+      // here. Progress copy/state mapping stays in this component.
+      const rendered = await renderPdfPagesToImagesFromDocument(
+        doc as unknown as RenderableDocument,
+        {
+          pages,
+          totalPages: analysis.pageCount,
+          dpi: selectedPreset.dpi,
+          format: outputFormat,
+          quality,
+          stem: baseName,
+          rotations: rotationsRef.current,
+          onPageStart: (index, total) =>
+            setProgressDetail(`Rendering page ${index + 1} of ${total}.`),
+          onPageComplete: (index) => setProgressCurrent(index + 1),
+        },
+      );
+      const nextResults: JpgPageResult[] = rendered.map((item) => ({
+        ...item,
+        downloaded: false,
+      }));
+      const totalOutputSize = nextResults.reduce(
+        (sum, item) => sum + item.size,
+        0,
+      );
 
       setResults(nextResults);
       setStatus("Download ready");
@@ -950,9 +923,8 @@ export default function PdfToJpgTool() {
         success: true,
       });
     } catch (convertError) {
-      // Any pages already converted in this failed batch never reached
-      // setResults, so revoke their blob URLs here instead of leaking them.
-      nextResults.forEach((item) => URL.revokeObjectURL(item.url));
+      // The engine already revoked blob URLs for any pages converted
+      // in this failed batch before rethrowing.
       const message =
         convertError instanceof Error
           ? convertError.message
