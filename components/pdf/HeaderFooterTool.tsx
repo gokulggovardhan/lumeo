@@ -504,6 +504,13 @@ export default function HeaderFooterTool() {
           bytes={pdf.bytes}
           pageCount={pdf.pageCount}
           document={workspaceDocument}
+          draftState={
+            JSON.stringify(config) !== JSON.stringify(createDefaultHeaderFooterConfig()) ||
+            pageRangeInput !== "" ||
+            exportedBytes
+              ? "dirty"
+              : "clean"
+          }
         />
       ) : null}
 
