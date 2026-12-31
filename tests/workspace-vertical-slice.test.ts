@@ -240,3 +240,29 @@ test("appending a source rejects duplicate page identity", () => {
     /Duplicate workspace page id/,
   );
 });
+
+test("Batch D1: the shared download path validates before exporting success", async () => {
+  const { readFileSync } = await import("node:fs");
+  const hook = readFileSync(
+    "components/pdf/workspace/useWorkspaceDownload.ts",
+    "utf8",
+  );
+  const validation = readFileSync(
+    "lib/pdf/workspace/finishValidation.ts",
+    "utf8",
+  );
+  // One funnel for header + Finish, validation inside it, export
+  // lifecycle begun before verification and completed only after the
+  // click that verification allowed.
+  const beginAt = hook.indexOf("beginWorkspaceExport(document.session)");
+  const validateAt = hook.indexOf("await validateFinishPdf(");
+  const clickAt = hook.indexOf("link.click()");
+  const completeAt = hook.indexOf("completeWorkspaceExport(exporting)");
+  assert.ok(beginAt >= 0 && validateAt > beginAt);
+  assert.ok(clickAt > validateAt && completeAt > clickAt);
+  assert.match(hook, /failWorkspaceExport\(exporting\)/);
+  // Validation re-parses a copy and cleans up the parser document.
+  assert.match(validation, /const copy = view\.slice\(\)/);
+  assert.match(validation, /await document\.cleanup\(\)/);
+  assert.match(validation, /FINISH_VALIDATION_TIMEOUT_MS = 30_000/);
+});
