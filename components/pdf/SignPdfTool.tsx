@@ -10,11 +10,11 @@
 // Also covers: a page-thumbnail rail for quick navigation on multi-page
 // documents.
 //
-// Deliberately not built or since removed: zoom/pinch-zoom controls, a
-// fullscreen viewer mode, PDF-text "sign here" detection, and a
-// dark/light theme toggle. The stage already fits the available width by
-// default, so manual zoom controls were solving a problem this tool
-// doesn't really have; "sign here" detection couldn't be verified working
+// Zoom/fit are consumed from the shared workspace view context
+// (Batch A status-bar controls): the stage scales inside a scrollable
+// frame and percentage-positioned elements track it. Deliberately not
+// built: a fullscreen viewer mode, PDF-text "sign here" detection, and
+// a dark/light theme toggle. "Sign here" detection couldn't be verified working
 // end to end and added real complexity (text-layer parsing, viewport
 // matrix math) for a feature most PDFs won't even trigger. A theme
 // toggle is a site-wide design-system change, not something one tool
@@ -86,6 +86,7 @@ import {
   checkPdfFileSize,
 } from "@/lib/pdf/uploadValidation";
 import { createLatestRequestAuthority } from "@/lib/pdf/latestRequestAuthority";
+import { signStageWidthPercent } from "@/lib/pdf/workspace/presentation";
 
 type PageSize = { width: number; height: number };
 
@@ -318,6 +319,18 @@ export default function SignPdfTool() {
   const [thumbnails, setThumbnails] = useState<Record<number, string>>({});
 
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const stageFrameRef = useRef<HTMLDivElement | null>(null);
+  const [stageFrameWidth, setStageFrameWidth] = useState(0);
+  useEffect(() => {
+    const frame = stageFrameRef.current;
+    if (!frame) return;
+    const measure = () => setStageFrameWidth(frame.clientWidth);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, [pdf, pageDisplaySize]);
   const pageImageUrlRef = useRef("");
   const thumbnailUrlsRef = useRef<Record<number, string>>({});
   // The source PDF is decoded via pdfjs once per uploaded file and kept open
@@ -963,7 +976,7 @@ export default function SignPdfTool() {
 
             <div className="flex gap-3">
               {pdf.pageCount > 1 ? (
-                <div className="no-scrollbar flex max-h-[26rem] w-16 shrink-0 flex-col gap-2 overflow-y-auto" aria-label="Page thumbnails">
+                <div className={`no-scrollbar flex max-h-[26rem] w-16 shrink-0 flex-col gap-2 overflow-y-auto ${unifiedChrome ? "lg:hidden" : ""}`} aria-label="Page thumbnails">
                   {Array.from({ length: pdf.pageCount }, (_, index) => (
                     <button
                       key={index}
@@ -994,10 +1007,26 @@ export default function SignPdfTool() {
                 </div>
               ) : (
                 <div
+                  ref={stageFrameRef}
+                  data-sign-stage-frame
+                  className="max-h-[32rem] min-w-0 flex-1 overflow-auto"
+                >
+                <div
                   ref={stageRef}
                   onClick={handleStageClick}
-                  className={`relative mx-auto max-h-[32rem] w-full overflow-hidden rounded-lg border border-[var(--text-primary)]/12 bg-white ${armedSignature ? "cursor-crosshair" : ""}`}
-                  style={{ aspectRatio: `${pageDisplaySize.width} / ${pageDisplaySize.height}` }}
+                  data-sign-stage
+                  className={`relative mx-auto overflow-hidden rounded-lg border border-[var(--text-primary)]/12 bg-white ${armedSignature ? "cursor-crosshair" : ""}`}
+                  style={{
+                    aspectRatio: `${pageDisplaySize.width} / ${pageDisplaySize.height}`,
+                    width: `${signStageWidthPercent({
+                      zoom: viewContext.zoom,
+                      fitMode: viewContext.fitMode,
+                      pageAspectRatio:
+                        pageDisplaySize.width / pageDisplaySize.height,
+                      frameHeightPx: 512,
+                      frameWidthPx: stageFrameWidth,
+                    })}%`,
+                  }}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={pageImageUrl} alt={`Page ${pageIndex + 1} preview`} className="pointer-events-none block h-full w-full select-none" />
@@ -1029,6 +1058,7 @@ export default function SignPdfTool() {
                       }
                     />
                   ))}
+                </div>
                 </div>
               )}
             </div>
