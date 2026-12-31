@@ -43,25 +43,26 @@ const allFaqs = [
 export async function generateMetadata(): Promise<Metadata> {
   return withSeoOverride("/guides", {
     title: {
-      absolute: "Lumeo PDF Guides",
+      absolute: "PDF Tool Guides & Workflows | Lumeo",
     },
     description:
-      "Concise guides for Lumeo's live PDF and document tools, organized by the task you need to complete.",
+      "Practical guides to Lumeo's browser-first PDF tools: choose the right tool, follow each workflow, and understand its limits before you start.",
     alternates: {
       canonical: "/guides",
     },
     openGraph: {
-      title: "Lumeo PDF Guides",
+      title: "PDF Tool Guides & Workflows | Lumeo",
       description:
-        "A practical handbook for Lumeo's browser-first PDF and document tools.",
+        "Practical guides to Lumeo's browser-first PDF tools: choose the right tool, follow each workflow, and understand its limits before you start.",
       url: "https://lumeo.in/guides",
       siteName: "Lumeo PDF",
       type: "website",
     },
     twitter: {
       card: "summary_large_image",
-      title: "Lumeo PDF Guides",
-      description: "Concise help for private browser-first PDF tools.",
+      title: "PDF Tool Guides & Workflows | Lumeo",
+      description:
+        "Practical guides to Lumeo's browser-first PDF tools: choose the right tool, follow each workflow, and understand its limits before you start.",
     },
   });
 }
