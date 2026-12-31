@@ -26,7 +26,10 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useAnalytics } from "@/components/analytics/AnalyticsProvider";
 import { ContinueWithPdf } from "@/components/pdf/workspace/ContinueWithPdf";
 import { WorkspaceDocumentBinding } from "@/components/pdf/workspace/WorkspaceDocumentBinding";
-import { useWorkspaceDocument } from "@/components/pdf/workspace/WorkspaceDocumentProvider";
+import {
+  useWorkspaceDocument,
+  useWorkspaceViewContext,
+} from "@/components/pdf/workspace/WorkspaceDocumentProvider";
 import {
   L2FileCard,
   L2PanelLabel,
@@ -138,6 +141,7 @@ export default function SignPdfTool() {
     continuationTarget,
     takeContinuation,
   } = useWorkspaceDocument();
+  const { viewContext, updateViewContext } = useWorkspaceViewContext();
   const openedTrackedRef = useRef(false);
   const sourceSequenceRef = useRef(1);
   const exportRevisionRef = useRef(0);
@@ -146,6 +150,44 @@ export default function SignPdfTool() {
 
   const [pdf, setPdf] = useState<LoadedPdf | null>(null);
   const [pageIndex, setPageIndex] = useState(0);
+  // Workspace view-context page preservation (Batch 2): the status bar
+  // and Sign's own pager/thumbnails share one current page. The refs
+  // distinguish a context-driven move (status Prev/Next, returning to
+  // Sign) from a Sign-driven move so the two effects cannot fight.
+  const syncedPageIdRef = useRef<string | null>(null);
+  const contextDrivenPageRef = useRef(false);
+  useEffect(() => {
+    if (!pdf || !viewContext.currentPageId) return;
+    if (syncedPageIdRef.current === viewContext.currentPageId) return;
+    const pageIds = pdf.workspaceDocument.pages
+      .filter((page) => !page.deleted)
+      .map((page) => page.id);
+    const index = pageIds.indexOf(viewContext.currentPageId);
+    if (index < 0) return;
+    syncedPageIdRef.current = viewContext.currentPageId;
+    if (index !== pageIndex) {
+      contextDrivenPageRef.current = true;
+      setPageIndex(index);
+    }
+  }, [pageIndex, pdf, viewContext.currentPageId]);
+  useEffect(() => {
+    if (!pdf) return;
+    const pageIds = pdf.workspaceDocument.pages
+      .filter((page) => !page.deleted)
+      .map((page) => page.id);
+    const pageId = pageIds[pageIndex];
+    if (!pageId) return;
+    if (pageId === viewContext.currentPageId) {
+      syncedPageIdRef.current = pageId;
+      contextDrivenPageRef.current = false;
+      return;
+    }
+    // A context-driven move is still landing in pageIndex; do not
+    // bounce the context back to the page being left.
+    if (contextDrivenPageRef.current) return;
+    syncedPageIdRef.current = pageId;
+    updateViewContext({ currentPageId: pageId });
+  }, [pageIndex, pdf, updateViewContext, viewContext.currentPageId]);
   const [pageImageUrl, setPageImageUrl] = useState("");
   const [pageDisplaySize, setPageDisplaySize] = useState<{ width: number; height: number } | null>(null);
   const [error, setError] = useState("");
