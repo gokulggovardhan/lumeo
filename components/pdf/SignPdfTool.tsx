@@ -877,7 +877,7 @@ export default function SignPdfTool() {
         bytes={pdf.bytes}
         pageCount={pdf.pageCount}
         document={pdf.workspaceDocument}
-        hasUnsavedChanges={workspaceProjection?.compatible ? workspaceProjection.session.state.hasUnsavedChanges : false}
+        draftState={workspaceProjection?.compatible ? (workspaceProjection.session.state.hasUnsavedChanges ? "dirty" : "clean") : "unknown"}
         />
 
       <L2WorkspaceHeader
