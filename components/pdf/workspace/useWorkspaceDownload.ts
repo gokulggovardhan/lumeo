@@ -1,13 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { useAnalytics } from "@/components/analytics/AnalyticsProvider";
 import { sanitizeFileStem } from "@/lib/pdf/sanitizeFileName";
 import {
   beginWorkspaceExport,
   completeWorkspaceExport,
   failWorkspaceExport,
-  type DocumentSession,
 } from "@/lib/pdf/workspace/session";
 import { useWorkspaceDocument } from "./WorkspaceDocumentProvider";
 
@@ -25,34 +24,32 @@ export function useWorkspaceDownload() {
   const { track: trackAnalytics } = useAnalytics();
   const { document, fileForCurrentRevision, replaceSession } =
     useWorkspaceDocument();
-  const [error, setError] = useState("");
-  const [downloaded, setDownloaded] = useState(false);
-
-  // A new revision (or a cleared document) invalidates the previous
-  // download outcome message.
+  // The outcome is keyed by revision number and derived during render,
+  // so a new revision (or a cleared document) invalidates the previous
+  // download message without a setState-in-effect reset.
   const revisionNumber = document?.revision.number;
-  useEffect(() => {
-    setError("");
-    setDownloaded(false);
-  }, [revisionNumber]);
+  const [outcome, setOutcome] = useState<{
+    revision: number | undefined;
+    error: string;
+    downloaded: boolean;
+  }>({ revision: undefined, error: "", downloaded: false });
+  const error = outcome.revision === revisionNumber ? outcome.error : "";
+  const downloaded =
+    outcome.revision === revisionNumber ? outcome.downloaded : false;
 
   const download = useCallback(
     (requestedName?: string): boolean => {
       if (!document) return false;
-      setError("");
+      setOutcome((previous) => ({
+        revision: revisionNumber,
+        error: "",
+        downloaded:
+          previous.revision === revisionNumber ? previous.downloaded : false,
+      }));
       const safeName = workspaceDownloadFileName(
         requestedName ?? document.revision.fileName,
       );
-      const previousArea = document.session.state.activeArea;
-      let exporting: DocumentSession = document.session;
-      // Export lifecycle stamps activeArea "export"; a header download
-      // must not move the user out of their current area (mobile nav
-      // current state, funnel analytics), so restore it afterwards.
-      // On Finish previousArea is already "export": behaviour identical.
-      const restoreArea = (session: DocumentSession): DocumentSession => ({
-        ...session,
-        state: { ...session.state, activeArea: previousArea },
-      });
+      let exporting = document.session;
 
       try {
         const file = fileForCurrentRevision();
@@ -71,26 +68,33 @@ export function useWorkspaceDownload() {
         link.remove();
         window.setTimeout(() => URL.revokeObjectURL(url), 0);
 
-        replaceSession(restoreArea(completeWorkspaceExport(exporting)));
-        setDownloaded(true);
+        replaceSession(completeWorkspaceExport(exporting));
+        setOutcome({ revision: revisionNumber, error: "", downloaded: true });
         trackAnalytics({ eventName: "workspace_completed" });
         return true;
       } catch {
         try {
-          replaceSession(restoreArea(failWorkspaceExport(exporting)));
+          replaceSession(failWorkspaceExport(exporting));
         } catch {
           // The export may have failed before an exporting state existed.
         }
-        setError(
-          "Could not prepare the download. Your PDF is still open in this workspace.",
-        );
+        setOutcome((previous) => ({
+          revision: revisionNumber,
+          error:
+            "Could not prepare the download. Your PDF is still open in this workspace.",
+          downloaded:
+            previous.revision === revisionNumber ? previous.downloaded : false,
+        }));
         return false;
       }
     },
-    [document, fileForCurrentRevision, replaceSession, trackAnalytics],
+    [document, fileForCurrentRevision, replaceSession, revisionNumber, trackAnalytics],
   );
 
-  const resetDownloaded = useCallback(() => setDownloaded(false), []);
+  const resetDownloaded = useCallback(
+    () => setOutcome((previous) => ({ ...previous, downloaded: false })),
+    [],
+  );
 
   return { download, error, downloaded, resetDownloaded };
 }
