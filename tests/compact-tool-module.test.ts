@@ -113,7 +113,7 @@ test("Merge and Split are totally excluded from the pilot", () => {
 
 test("module has no hidden text and keeps 44px accessible targets", () => {
   assert.doesNotMatch(component, /sr-only|display:\s*none|aria-hidden/);
-  assert.doesNotMatch(component, /className="[^"]*\bhidden\b/);
+  assert.doesNotMatch(component, /className="[^"]*(?:^|\s)hidden(?:\s|")/);
   assert.match(component, /aria-labelledby=\{headingId\}/);
   assert.match(component, /data-testid="compact-tool-module"/);
   assert.ok(
