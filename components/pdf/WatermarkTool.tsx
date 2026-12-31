@@ -18,7 +18,10 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useAnalytics } from "@/components/analytics/AnalyticsProvider";
 import { ContinueWithPdf } from "@/components/pdf/workspace/ContinueWithPdf";
 import { WorkspaceDocumentBinding } from "@/components/pdf/workspace/WorkspaceDocumentBinding";
-import { useWorkspaceDocument } from "@/components/pdf/workspace/WorkspaceDocumentProvider";
+import {
+  useWorkspaceDocument,
+  WorkspaceDraftHistoryBinding,
+} from "@/components/pdf/workspace/WorkspaceDocumentProvider";
 import {
   L2FileCard,
   L2PanelLabel,
@@ -31,6 +34,7 @@ import {
   L2WorkspacePanel,
   L2WorkspaceToolbar,
   ToolActionBar,
+  useUnifiedWorkspaceChrome,
 } from "@/components/pdf/workspace/ToolWorkspace";
 import { WatermarkPreview } from "@/components/pdf/watermark/WatermarkPreview";
 import { FileIcon } from "@/components/ui/FileIcon";
@@ -135,6 +139,7 @@ function WatermarkIcon() {
 }
 
 export default function WatermarkTool() {
+  const unifiedChrome = useUnifiedWorkspaceChrome();
   const { availability, track } = useAnalytics();
   const { continuationTarget, takeContinuation } = useWorkspaceDocument();
   const openedTrackedRef = useRef(false);
@@ -567,21 +572,36 @@ export default function WatermarkTool() {
         description={`${pdf.pageCount} page${pdf.pageCount === 1 ? "" : "s"} · ${formatFileSize(pdf.file.size)}`}
       />
 
+      <WorkspaceDraftHistoryBinding
+        canUndo={canUndo}
+        canRedo={canRedo}
+        undo={undo}
+        redo={redo}
+      />
+
       <L2WorkspaceToolbar>
-        <L2ToolbarButton onClick={undo} disabled={!canUndo}>
-          Undo
-        </L2ToolbarButton>
-        <L2ToolbarButton onClick={redo} disabled={!canRedo}>
-          Redo
-        </L2ToolbarButton>
+        {!unifiedChrome ? (
+          <>
+            <L2ToolbarButton onClick={undo} disabled={!canUndo}>
+              Undo
+            </L2ToolbarButton>
+            <L2ToolbarButton onClick={redo} disabled={!canRedo}>
+              Redo
+            </L2ToolbarButton>
+          </>
+        ) : null}
         <L2ToolbarButton onClick={resetTool}>Start new</L2ToolbarButton>
-        <span className="ml-auto text-xs font-bold text-[var(--text-subtle)]">{pdf.file.name}</span>
+        {!unifiedChrome ? (
+          <span className="ml-auto text-xs font-bold text-[var(--text-subtle)]">{pdf.file.name}</span>
+        ) : null}
       </L2WorkspaceToolbar>
 
       <L2WorkspaceGrid
         main={
           <L2WorkspacePanel>
-            <L2FileCard icon={<FileIcon />} name={pdf.file.name} meta={`${pdf.pageCount} page${pdf.pageCount === 1 ? "" : "s"} · ${formatFileSize(pdf.file.size)}`} />
+            {!unifiedChrome ? (
+              <L2FileCard icon={<FileIcon />} name={pdf.file.name} meta={`${pdf.pageCount} page${pdf.pageCount === 1 ? "" : "s"} · ${formatFileSize(pdf.file.size)}`} />
+            ) : null}
 
             <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-[var(--text-primary)]/10 bg-[var(--atelier-surface-1)]/60 px-3 py-2">
               <button type="button" disabled={pageIndex === 0} onClick={() => setPageIndex((c) => Math.max(0, c - 1))} className="rounded-full border border-[var(--text-primary)]/14 px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)]/70 transition hover:border-[var(--lumeo-gold)]/40 disabled:opacity-35">
