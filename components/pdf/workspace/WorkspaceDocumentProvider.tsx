@@ -111,10 +111,19 @@ const EMPTY_GLOBAL_HISTORY: WorkspaceGlobalHistoryState = {
   cursor: 0,
 };
 
+export type WorkspaceDraftHistory = {
+  canUndo: boolean;
+  canRedo: boolean;
+  undo: () => void;
+  redo: () => void;
+};
+
 type WorkspaceDocumentContextValue = {
   document: WorkspaceDocumentRuntime | null;
   continuationTarget: WorkspaceArea | null;
   globalHistory: WorkspaceGlobalHistoryState;
+  draftHistory: WorkspaceDraftHistory | null;
+  registerDraftHistory: (history: WorkspaceDraftHistory | null) => void;
   documentHealth: WorkspaceDocumentHealthFacts;
   draftUnsavedChanges: boolean;
   reportDraftUnsavedChanges: (dirty: boolean) => void;
@@ -297,6 +306,16 @@ export function WorkspaceDocumentProvider({
   const [documentHealth, setDocumentHealth] =
     useState<WorkspaceDocumentHealthFacts>({});
   const [draftUnsavedChanges, setDraftUnsavedChanges] = useState(false);
+  const [draftHistory, setDraftHistory] =
+    useState<WorkspaceDraftHistory | null>(null);
+  const registerDraftHistory = useCallback(
+    (history: WorkspaceDraftHistory | null) => {
+      setDraftHistory((previous) =>
+        history === null && previous !== null ? null : history ?? previous,
+      );
+    },
+    [],
+  );
   const reportDraftUnsavedChanges = useCallback((dirty: boolean) => {
     setDraftUnsavedChanges(dirty);
   }, []);
@@ -681,6 +700,7 @@ export function WorkspaceDocumentProvider({
     setContinuationTargetSafely(null);
     syncHistory(null);
     setDraftUnsavedChanges(false);
+    setDraftHistory(null);
     documentHealthDocumentIdRef.current = null;
     setDocumentHealth({});
     commit(null);
@@ -691,6 +711,8 @@ export function WorkspaceDocumentProvider({
       document,
       continuationTarget,
       globalHistory,
+      draftHistory,
+      registerDraftHistory,
       documentHealth,
       draftUnsavedChanges,
       reportDraftUnsavedChanges,
@@ -714,9 +736,11 @@ export function WorkspaceDocumentProvider({
       continueCurrent,
       document,
       documentHealth,
+      draftHistory,
       draftUnsavedChanges,
       fileForCurrentRevision,
       globalHistory,
+      registerDraftHistory,
       redoWorkspace,
       reportDraftUnsavedChanges,
       reportDocumentHealth,
@@ -738,6 +762,29 @@ export function WorkspaceDocumentProvider({
       </WorkspaceViewContextState.Provider>
     </WorkspaceDocumentContext.Provider>
   );
+}
+
+export function useOptionalWorkspaceDocument(): WorkspaceDocumentContextValue | null {
+  return useContext(WorkspaceDocumentContext);
+}
+
+/**
+ * Registers a tool's local draft undo/redo with the unified header so
+ * the header is the only visible Undo/Redo while draft history stays
+ * fully functional. Cleanup only clears this binding's registration.
+ */
+export function WorkspaceDraftHistoryBinding({
+  canUndo,
+  canRedo,
+  undo,
+  redo,
+}: WorkspaceDraftHistory) {
+  const { registerDraftHistory } = useWorkspaceDocument();
+  useEffect(() => {
+    registerDraftHistory({ canUndo, canRedo, undo, redo });
+    return () => registerDraftHistory(null);
+  }, [canRedo, canUndo, redo, registerDraftHistory, undo]);
+  return null;
 }
 
 export function useWorkspaceDocument(): WorkspaceDocumentContextValue {
