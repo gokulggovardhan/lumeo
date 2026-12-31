@@ -178,9 +178,9 @@ test("document health stays contextual, compact, and connected to proven tools",
   assert.match(provider, /reportDocumentHealth/);
   assert.match(provider, /documentHealthDocumentIdRef/);
   assert.match(provider, /setDocumentHealth\(\{\}\)/);
-  assert.match(health, /getDocumentHealthSuggestions/);
+  assert.match(health, /visibleDocumentHealthSuggestions/);
   assert.match(health, /globalHistory\.connected/);
-  assert.match(health, /\.slice\(0, 2\)/);
+  assert.match(health, /isWorkspacePanelRoute\(pathname\) \? "lg:hidden"/); // folds into panel only where it mounts; Finish keeps the strip
   assert.match(health, /Recognize text/);
   assert.match(health, /Fix rotation/);
   assert.match(health, /Reduce size/);

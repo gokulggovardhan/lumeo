@@ -143,7 +143,7 @@ test("unified chrome is client-only, heading-free and storage/network free", () 
   assert.match(header, /Full details/);
 });
 
-test("status bar page control is real and zoom/fit chips are read-only truth", () => {
+test("status bar page and zoom/fit controls are real only where a canvas consumes them", () => {
   const status = read("components/pdf/workspace/WorkspaceStatusBar.tsx");
   assert.match(status, /aria-label="Previous page"/);
   assert.match(status, /aria-label="Next page"/);
@@ -152,8 +152,12 @@ test("status bar page control is real and zoom/fit chips are read-only truth", (
   assert.match(status, /data-workspace-view-chip/);
   assert.match(status, /workspaceZoomLabel/);
   assert.match(status, /workspaceFitModeLabel/);
-  // No fake zoom/fit controls until a canvas consumes zoom.
-  assert.doesNotMatch(status, /Zoom in|Zoom out|Fit width<\/button>|fitMode:/);
+  // Zoom/fit controls exist only behind the consuming-route gate;
+  // other routes keep the read-only chip above.
+  assert.match(status, /isWorkspaceZoomRoute\(pathname\)/);
+  assert.match(status, /aria-label="Zoom in"/);
+  assert.match(status, /aria-label="Zoom out"/);
+  assert.match(status, /isWorkspaceFitPageRoute\(pathname\)/);
   assert.match(status, /Unsaved draft/);
   assert.match(status, /isWorkspaceStatusRoute\(pathname\)/);
 });
@@ -173,17 +177,17 @@ test("view context is a separate provider context and Sign is the wired consumer
   assert.match(sign, /pageOverride/);
   assert.doesNotMatch(sign, /contextDrivenPageRef/);
   assert.match(sign, /updateViewContext\(\{ currentPageId: pageId \}\)/);
-  // Sign keeps its deliberate no-zoom decision in this batch.
-  assert.match(sign, /Deliberately not built or since removed: zoom/);
+  // Sign consumes shared zoom/fit from Batch A.
+  assert.match(sign, /signStageWidthPercent/);
 });
 
-test("layout stacks header, health, status, children, mobile nav exactly once", () => {
+test("layout stacks header, health, status, shell children, mobile nav exactly once", () => {
   const layout = read("app/pdf/layout.tsx");
   const order = [
     "<WorkspaceHeader />",
     "<WorkspaceDocumentHealth />",
     "<WorkspaceStatusBar />",
-    "{children}",
+    "<WorkspaceShell>{children}</WorkspaceShell>",
     "<WorkspaceMobileNav />",
   ].map((token) => layout.indexOf(token));
   assert.ok(order.every((index) => index >= 0));

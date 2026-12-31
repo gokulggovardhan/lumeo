@@ -698,9 +698,56 @@ test("unified header and status bar preserve the Sign page and download the curr
   await expect(status.locator("[data-workspace-status-page]")).toHaveText(
     "Page 1 / 2",
   );
-  await expect(status.locator("[data-workspace-view-chip]")).toContainText(
-    "100%",
+  // Chip shows zoom only; the pressed Fit width button names the
+  // mode (no duplicated "Fit width" chip + button).
+  await expect(status.locator("[data-workspace-view-chip]")).toHaveText("100%");
+  await expect(
+    status.getByRole("button", { name: "Fit width" }),
+  ).toHaveAttribute("aria-pressed", "true");
+
+  // Batch A desktop shell: rail + contextual panel beside Pages,
+  // rail click moves the shared current page, zoom resizes the grid.
+  const rail = page.locator("[data-workspace-thumbnail-rail]");
+  const panel = page.locator("[data-workspace-context-panel]");
+  await expect(rail).toBeVisible();
+  await expect(panel).toBeVisible();
+  await expect(panel.locator("[data-workspace-panel-filename]")).toContainText(
+    ".pdf",
   );
+  await rail.getByRole("button", { name: "Go to page 2" }).click();
+  await expect(status.locator("[data-workspace-status-page]")).toHaveText(
+    "Page 2 / 2",
+  );
+  await expect(
+    page.locator('[data-organize-current="true"]'),
+  ).toHaveCount(1);
+  await status.getByRole("button", { name: "Zoom in" }).click();
+  await expect(status.locator("[data-workspace-view-chip]")).toContainText(
+    "125%",
+  );
+  await expect(page.locator("[data-organize-grid]")).toHaveAttribute(
+    "data-organize-min-card",
+    "165",
+  );
+  // Cards stay usable between rail and panel: never squeezed.
+  const firstCard = page
+    .locator("[data-organize-grid] [role='listitem']")
+    .first();
+  const cardBox = await firstCard.boundingBox();
+  expect(cardBox?.width ?? 0).toBeGreaterThanOrEqual(110);
+  await status.getByRole("button", { name: "Fit width" }).click();
+  await expect(page.locator("[data-organize-grid]")).toHaveAttribute(
+    "data-organize-min-card",
+    "132",
+  );
+  // Collapse/expand both shell columns.
+  await rail.getByRole("button", { name: "Hide page thumbnails" }).click();
+  await expect(rail).toHaveAttribute("data-collapsed", "true");
+  await rail.getByRole("button", { name: "Show page thumbnails" }).click();
+  await panel.getByRole("button", { name: "Hide document panel" }).click();
+  await expect(panel).toHaveAttribute("data-collapsed", "true");
+  await panel.getByRole("button", { name: "Show document panel" }).click();
+  await rail.getByRole("button", { name: "Go to page 1" }).click();
   await status.getByRole("button", { name: "Next page" }).click();
   await expect(status.locator("[data-workspace-status-page]")).toHaveText(
     "Page 2 / 2",
@@ -726,6 +773,39 @@ test("unified header and status bar preserve the Sign page and download the curr
     "Page 2 / 2",
   );
 
+  // Sign zoom genuinely scales the stage inside its frame.
+  const stage = page.locator("[data-sign-stage]");
+  const fitBox = await stage.boundingBox();
+  await status.getByRole("button", { name: "Zoom in" }).click();
+  await expect(status.locator("[data-workspace-view-chip]")).toContainText(
+    "125%",
+  );
+  await expect
+    .poll(async () => (await stage.boundingBox())?.width ?? 0)
+    .toBeGreaterThan((fitBox?.width ?? 0) * 1.15);
+  await status.getByRole("button", { name: "Fit page" }).click();
+  await expect(status.locator("[data-workspace-view-chip]")).toHaveText("100%");
+  await expect(
+    status.getByRole("button", { name: "Fit page" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await status.getByRole("button", { name: "Fit width" }).click();
+
+  // Edit arrival keeps the shared page: canvas and status agree
+  // (verifier defect: status Page 2, Edit canvas page 1).
+  await toolsNav.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(page).toHaveURL(/\/pdf\/edit$/);
+  await expect(
+    page.getByRole("img", { name: "Page 2 preview", exact: true }),
+  ).toBeVisible({ timeout: 90_000 });
+  await expect(status.locator("[data-workspace-status-page]")).toHaveText(
+    "Page 2 / 2",
+  );
+  await toolsNav.getByRole("button", { name: "Sign", exact: true }).click();
+  await expect(page).toHaveURL(/\/pdf\/sign$/);
+  await expect(
+    page.getByRole("img", { name: "Page 2 preview", exact: true }),
+  ).toBeVisible({ timeout: 90_000 });
+
   // Header Download exports the current materialized revision.
   const downloadPromise = page.waitForEvent("download");
   await header
@@ -739,6 +819,8 @@ test("unified header and status bar preserve the Sign page and download the curr
   await expect(page).toHaveURL(/\/pdf\/finish$/);
   await expect(page.getByRole("button", { name: "Download PDF" })).toHaveCount(1);
   await expect(page.locator("[data-workspace-status-bar]")).toHaveCount(0);
+  await expect(page.locator("[data-workspace-thumbnail-rail]")).toHaveCount(0);
+  await expect(page.locator("[data-workspace-context-panel]")).toHaveCount(0);
   await expect(
     header.getByRole("button", { name: "Download current PDF revision" }),
   ).toHaveCount(0);
@@ -758,6 +840,11 @@ test("unified header and status bar preserve the Sign page and download the curr
   // Long filename gets a readable row and never overlaps the metadata.
   expect(filenameBox!.width).toBeGreaterThan(120);
   expect(filenameBox!.y + filenameBox!.height).toBeLessThanOrEqual(pagesBox!.y + 1);
+  // Rail/panel are desktop-only even on a rail route at phone width.
+  await clickWorkspaceNav(page, "Pages");
+  await expect(page).toHaveURL(/\/pdf\/organize$/);
+  await expect(page.locator("[data-workspace-thumbnail-rail]")).toHaveCount(0);
+  await expect(page.locator("[data-workspace-context-panel]")).toHaveCount(0);
   await expectMobileNavFits(page, 390, 844);
   const overflow = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,

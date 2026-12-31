@@ -8,8 +8,10 @@ import { ContinueWithPdf } from "@/components/pdf/workspace/ContinueWithPdf";
 import { WorkspaceDocumentBinding } from "@/components/pdf/workspace/WorkspaceDocumentBinding";
 import {
   useWorkspaceDocument,
+  useWorkspaceViewContext,
   WorkspaceDraftHistoryBinding,
 } from "@/components/pdf/workspace/WorkspaceDocumentProvider";
+import { organizeGridMinCardPx } from "@/lib/pdf/workspace/presentation";
 import {
   L2PanelLabel,
   L2PrivacyNote,
@@ -75,6 +77,7 @@ type OrganizePageCellProps = {
   item: OrganizerItem;
   index: number;
   selected: boolean;
+  current: boolean;
   thumbnailUrl?: string;
   onDragStart: (index: number) => void;
   onDragOver: (event: React.DragEvent) => void;
@@ -97,6 +100,7 @@ const OrganizePageCell = memo(function OrganizePageCell({
   item,
   index,
   selected,
+  current,
   thumbnailUrl,
   onDragStart,
   onDragOver,
@@ -109,14 +113,18 @@ const OrganizePageCell = memo(function OrganizePageCell({
   return (
     <div
       role="listitem"
+      data-organize-current={current ? "true" : undefined}
+      aria-current={current ? "page" : undefined}
       draggable
       onDragStart={() => onDragStart(index)}
       onDragOver={onDragOver}
       onDrop={() => onDrop(index)}
-      className={`group relative rounded-xl border p-2 transition ${
-        selected
-          ? "border-[var(--border-selected)] bg-[var(--surface-selected)]"
-          : "border-[var(--text-primary)]/12 bg-[var(--text-primary)]/[0.035]"
+      className={`group relative min-w-0 overflow-hidden rounded-xl border p-2 transition ${
+        current
+          ? "border-[var(--lumeo-gold)] ring-2 ring-[var(--lumeo-gold)]/40"
+          : selected
+            ? "border-[var(--border-selected)] bg-[var(--surface-selected)]"
+            : "border-[var(--text-primary)]/12 bg-[var(--text-primary)]/[0.035]"
       }`}
     >
       <label className="absolute left-2 top-2 z-10">
@@ -140,9 +148,9 @@ const OrganizePageCell = memo(function OrganizePageCell({
           <div className="h-full w-full animate-pulse bg-[var(--text-primary)]/8" />
         )}
       </div>
-      <div className="mt-2 flex items-center justify-between text-xs font-semibold text-[var(--text-primary)]">
-        <span>Page {index + 1}</span>
-        <span className="flex gap-1">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-1 gap-y-0.5 text-xs font-semibold text-[var(--text-primary)]">
+        <span className="whitespace-nowrap">Page {index + 1}</span>
+        <span className="flex shrink-0 gap-1">
           <button type="button" aria-label="Rotate left" onClick={() => onRotateOne(index, "left")}>⟲</button>
           <button type="button" aria-label="Rotate right" onClick={() => onRotateOne(index, "right")}>⟳</button>
           <button type="button" aria-label="Duplicate page" onClick={() => onDuplicate(index)}>⧉</button>
@@ -157,6 +165,7 @@ const OrganizePageCell = memo(function OrganizePageCell({
   prev.item.rotation === next.item.rotation &&
   prev.index === next.index &&
   prev.selected === next.selected &&
+  prev.current === next.current &&
   prev.thumbnailUrl === next.thumbnailUrl,
 );
 
@@ -199,6 +208,11 @@ function downloadUrl(url: string, fileName: string) {
 
 export default function OrganizePdfTool() {
   const unifiedChrome = useUnifiedWorkspaceChrome();
+  const { viewContext } = useWorkspaceViewContext();
+  const gridMinCardPx = organizeGridMinCardPx({
+    zoom: viewContext.zoom,
+    fitMode: viewContext.fitMode,
+  });
   const { availability, track } = useAnalytics();
   const {
     continuationTarget,
@@ -696,7 +710,15 @@ export default function OrganizePdfTool() {
             <L2PanelLabel title="Pages" description="Drag to reorder. Select multiple to rotate or delete together." />
             <div
               role="list"
-              className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+              data-organize-grid
+              data-organize-min-card={gridMinCardPx}
+              className="mt-3 grid gap-3"
+              style={{
+                // Container-adaptive density: columns follow the
+                // width actually available between rail and panel,
+                // so cards never squeeze below a usable size.
+                gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${gridMinCardPx}px), 1fr))`,
+              }}
             >
             {items.map((item, index) => (
               <OrganizePageCell
@@ -704,6 +726,7 @@ export default function OrganizePdfTool() {
                 item={item}
                 index={index}
                 selected={selected.has(index)}
+                current={item.id === viewContext.currentPageId}
                 thumbnailUrl={thumbnails[item.sourcePage]}
                 onDragStart={setDragIndex}
                 onDragOver={(event) => event.preventDefault()}

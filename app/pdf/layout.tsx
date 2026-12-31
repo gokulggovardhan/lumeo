@@ -5,6 +5,7 @@ import { WorkspaceBeforeUnloadProtection } from "@/components/pdf/workspace/Work
 import { WorkspaceHeader } from "@/components/pdf/workspace/WorkspaceHeader";
 import { WorkspaceStatusBar } from "@/components/pdf/workspace/WorkspaceStatusBar";
 import { WorkspaceDocumentHealth } from "@/components/pdf/workspace/WorkspaceDocumentHealth";
+import { WorkspaceShell } from "@/components/pdf/workspace/WorkspaceShell";
 import { WorkspaceMobileNav } from "@/components/pdf/workspace/WorkspaceMobileNav";
 
 export default function PdfToolsLayout({ children }: { children: ReactNode }) {
@@ -15,7 +16,7 @@ export default function PdfToolsLayout({ children }: { children: ReactNode }) {
       <WorkspaceHeader />
       <WorkspaceDocumentHealth />
       <WorkspaceStatusBar />
-      {children}
+      <WorkspaceShell>{children}</WorkspaceShell>
       <WorkspaceMobileNav />
     </WorkspaceDocumentProvider>
   );

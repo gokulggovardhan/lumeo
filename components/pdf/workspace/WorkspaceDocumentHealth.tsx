@@ -1,10 +1,11 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { AuraButton } from "@/components/ui/Aura";
 import { continuationRouteForArea, type ContinuationArea } from "@/lib/pdf/workspace/continuation";
-import { getDocumentHealthSuggestions } from "@/lib/pdf/workspace/documentHealth";
+import { visibleDocumentHealthSuggestions } from "@/lib/pdf/workspace/documentHealth";
 import type { WorkspaceArea } from "@/lib/pdf/workspace/model";
+import { isWorkspacePanelRoute } from "@/lib/pdf/workspace/presentation";
 import { useWorkspaceDocument } from "./WorkspaceDocumentProvider";
 
 function routeForArea(area: WorkspaceArea): string {
@@ -14,6 +15,7 @@ function routeForArea(area: WorkspaceArea): string {
 
 export function WorkspaceDocumentHealth() {
   const router = useRouter();
+  const pathname = usePathname();
   const {
     document,
     documentHealth,
@@ -31,19 +33,14 @@ export function WorkspaceDocumentHealth() {
     derivedRotatedPageCount,
   );
 
-  const suggestions = getDocumentHealthSuggestions({
+  const suggestions = visibleDocumentHealthSuggestions({
     byteLength: document.revision.byteLength,
     pageCount: document.revision.pageCount,
     hasSearchableText: documentHealth.hasSearchableText,
     scannedPageCount: documentHealth.scannedPageCount,
     rotatedPageCount,
     imageHeavy: documentHealth.imageHeavy,
-  })
-    .filter(
-      (suggestion, index, all) =>
-        all.findIndex((candidate) => candidate.area === suggestion.area) === index,
-    )
-    .slice(0, 2);
+  });
 
   if (suggestions.length === 0) return null;
 
@@ -55,7 +52,14 @@ export function WorkspaceDocumentHealth() {
   return (
     <aside
       aria-label="Document suggestions"
-      className="mx-auto w-full max-w-[1480px] px-4 pt-2 sm:px-6 lg:px-8"
+      className={`mx-auto w-full max-w-[1480px] px-4 pt-2 sm:px-6 ${
+        // Route-aware (verifier defect): the strip folds into the
+        // desktop contextual panel only where that panel actually
+        // mounts. Finish (and any non-panel route) has no panel, so
+        // the strip stays visible on desktop there instead of the
+        // suggestions disappearing entirely.
+        isWorkspacePanelRoute(pathname) ? "lg:hidden" : "lg:px-8"
+      }`}
     >
       <div className="flex flex-col gap-2 rounded-[var(--radius-xl)] border border-[var(--border-hairline)] bg-[rgba(var(--paper-rgb),0.02)] px-3 py-2.5 sm:flex-row sm:flex-wrap sm:items-center">
         <span className="shrink-0 text-xs font-extrabold text-[var(--text-subtle)]">

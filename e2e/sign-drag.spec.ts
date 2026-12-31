@@ -136,8 +136,14 @@ async function dragBy(page: Page, dx: number, dy: number, steps: number) {
   // regression focused on Sign's gesture/history invariant rather than on
   // where the canvas happens to land vertically as the workspace chrome
   // evolves.
-  await placed.scrollIntoViewIfNeeded();
+  // Centre it in every scrollable ancestor (page + the zoomable stage
+  // frame) so the fixed status bar cannot cover the hit target.
+  await placed.evaluate((node) =>
+    node.scrollIntoView({ block: "center", inline: "center" }),
+  );
   await expect(placed).toBeVisible();
+  // Let any smooth-scroll settle so mouse coordinates match the box.
+  await page.waitForTimeout(350);
 
   const box = await placed.boundingBox();
   if (!box) throw new Error("placed element has no box");
