@@ -49,6 +49,7 @@ export function WorkspaceMobileNav() {
   const {
     document: workspaceDocument,
     continueCurrent,
+    requestWorkspaceAction,
   } = useWorkspaceDocument();
 
   useEffect(() => {
@@ -96,9 +97,15 @@ export function WorkspaceMobileNav() {
       setOpenPath(null);
       return;
     }
-    if (!continueCurrent(area)) return;
+    // Close the More menu before any guard dialog opens above it.
     setOpenPath(null);
-    router.push(routeForArea(area));
+    requestWorkspaceAction(
+      { kind: "navigate", fromArea: activeArea, toArea: area },
+      () => {
+        if (!continueCurrent(area)) return;
+        router.push(routeForArea(area));
+      },
+    );
   }
 
   const directItems: Array<{

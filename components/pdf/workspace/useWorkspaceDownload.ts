@@ -22,8 +22,12 @@ export function workspaceDownloadFileName(value: string): string {
 
 export function useWorkspaceDownload() {
   const { track: trackAnalytics } = useAnalytics();
-  const { document, fileForCurrentRevision, replaceSession } =
-    useWorkspaceDocument();
+  const {
+    document,
+    fileForCurrentRevision,
+    replaceSession,
+    requestWorkspaceAction,
+  } = useWorkspaceDocument();
   // The outcome is keyed by revision number and derived during render,
   // so a new revision (or a cleared document) invalidates the previous
   // download message without a setState-in-effect reset.
@@ -37,7 +41,7 @@ export function useWorkspaceDownload() {
   const downloaded =
     outcome.revision === revisionNumber ? outcome.downloaded : false;
 
-  const download = useCallback(
+  const performDownload = useCallback(
     (requestedName?: string): boolean => {
       if (!document) return false;
       setOutcome((previous) => ({
@@ -110,6 +114,22 @@ export function useWorkspaceDownload() {
       }
     },
     [document, fileForCurrentRevision, replaceSession, revisionNumber, trackAnalytics],
+  );
+
+  // Compatibility honesty (whiteout/sign/crop) is assessed here, the
+  // single funnel for header + Finish downloads, once per document.
+  // A confirm returns false now and performs the same download on
+  // proceed; acknowledgement makes the next download direct.
+  const download = useCallback(
+    (requestedName?: string): boolean => {
+      if (!document) return false;
+      let performed = false;
+      const decision = requestWorkspaceAction({ kind: "download" }, () => {
+        performed = performDownload(requestedName);
+      });
+      return decision.kind === "allow" ? performed : false;
+    },
+    [document, performDownload, requestWorkspaceAction],
   );
 
   const resetDownloaded = useCallback(

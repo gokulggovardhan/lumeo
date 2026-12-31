@@ -7044,7 +7044,7 @@ export default function EditPdfTool({ initialFile = null }: { initialFile?: File
           bytes={originalBytes}
           pageCount={pdf.pageCount}
           document={historyState.workspaceDocument}
-          hasUnsavedChanges={workspaceProjection?.compatible ? workspaceProjection.session.state.hasUnsavedChanges : false}
+          draftState={workspaceProjection?.compatible ? (workspaceProjection.session.state.hasUnsavedChanges ? "dirty" : "clean") : "unknown"}
         />
       ) : null}
 

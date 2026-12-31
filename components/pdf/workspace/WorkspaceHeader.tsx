@@ -49,6 +49,7 @@ export function WorkspaceHeader() {
     undoWorkspace,
     redoWorkspace,
     continueCurrent,
+    requestWorkspaceAction,
   } = useWorkspaceDocument();
   const { download, error: downloadError } = useWorkspaceDownload();
 
@@ -57,6 +58,7 @@ export function WorkspaceHeader() {
   const revision = document.revision;
   const fullDescription = workspaceDocumentDescription(revision);
   const currentArea = workspaceAreaForRoute(pathname);
+  const activeArea = document.session.state.activeArea;
   const downloadState = workspaceHeaderDownloadState({
     pathname,
     draftUnsavedChanges,
@@ -79,17 +81,31 @@ export function WorkspaceHeader() {
       draftHistory.redo();
       return;
     }
-    const restored =
-      direction === "undo" ? undoWorkspace() : redoWorkspace();
-    if (!restored) return;
-    router.push(routeForArea(restored.session.state.activeArea));
+    // Global revision step under a dirty draft would change the
+    // revision beneath it: guard first (registered draft history above
+    // already stepped the draft itself, so it never reaches here).
+    requestWorkspaceAction({ kind: "history", direction }, () => {
+      const restored =
+        direction === "undo" ? undoWorkspace() : redoWorkspace();
+      if (!restored) return;
+      router.push(routeForArea(restored.session.state.activeArea));
+    });
   }
 
   function moveTo(area: WorkspaceArea) {
     const route = routeForArea(area);
     if (pathname === route) return;
-    if (!continueCurrent(area)) return;
-    router.push(route);
+    requestWorkspaceAction(
+      {
+        kind: "navigate",
+        fromArea: currentArea ?? activeArea,
+        toArea: area,
+      },
+      () => {
+        if (!continueCurrent(area)) return;
+        router.push(route);
+      },
+    );
   }
 
   return (
