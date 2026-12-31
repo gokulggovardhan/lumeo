@@ -205,6 +205,22 @@ jobs:
           EXPECTED_SHA: ${{ github.sha }}
         run: node scripts/verify-production-freshness.mjs
 
+      # Error 1102 Batch 2 (prerender warming): only after the exact-SHA
+      # deployment wait and freshness verification above, so the copies
+      # stored are keyed to this build, never the previous one. Bounded:
+      # 30 allowlisted public routes, concurrency 2, 2 passes (pass 2
+      # observes HITs), no secrets/cookies, no retries. Main-push only:
+      # scheduled and manual health runs verify production without
+      # re-warming it. A non-200 (including a transient 1102) fails this
+      # step and the job on purpose: warming is part of post-deploy
+      # acceptance, and masking it would hide the exact defect signal.
+      - name: Warm public edge cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        timeout-minutes: 5
+        env:
+          WARM_PASSES: "2"
+        run: node scripts/warm-public-cache.mjs
+
       - name: Verify crawler SEO readiness
         run: npm run verify:production-seo
 
