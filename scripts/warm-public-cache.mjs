@@ -11,13 +11,14 @@
 //        LUMEO_PRODUCTION_URL=https://lumeo.in node scripts/warm-public-cache.mjs
 //        WARM_PASSES=2 (max 2) repeats the pass to verify HITs.
 
+// /features is excluded: it 308-redirects to / by design and is
+// never stored by the edge cache, so warming it always fails.
 const HTML_ROUTES = [
   "/",
   "/pdf",
   "/pdf-tools",
   "/guides",
   "/about",
-  "/features",
   "/privacy",
   "/terms",
   "/security",
