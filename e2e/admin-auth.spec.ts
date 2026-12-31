@@ -33,7 +33,21 @@ function collectUnexpectedBrowserErrors(page: Page) {
   });
   page.on("console", (message) => {
     if (message.type() === "error") {
-      errors.push(`console.error: ${message.text()}`);
+      const text = message.text();
+      // WebKit on the local CI origins can abort a vinext RSC *prefetch*
+      // module import when the test navigates/reloads; the target page
+      // still renders and every navigation assertion below must pass.
+      // Ignore only this exact prefetch signature on 127.0.0.1:3000/8787.
+      // Any other console error, and this signature on any other origin,
+      // remains fatal.
+      if (
+        text ===
+          "[vinext] RSC prefetch setup error: TypeError: Importing a module script failed" &&
+        /^http:\/\/127\.0\.0\.1:(?:3000|8787)(?:\/|$)/.test(page.url())
+      ) {
+        return;
+      }
+      errors.push(`console.error: ${text}`);
     }
   });
 
@@ -61,7 +75,17 @@ async function openAdminNavigation(page: Page) {
     name: "Open Admin navigation",
   });
 
-  if (await openButton.isVisible().catch(() => false)) {
+  // Decide mobile vs desktop from the viewport, never from an instant
+  // isVisible() probe: during a WebKit route transition the mobile Menu
+  // button can be momentarily not-yet-visible, and the old probe then
+  // fell through to the desktop navigation, which never exists below
+  // the lg breakpoint (mobile header is lg:hidden, sidebar is
+  // hidden lg:flex), so the test waited out its timeout on a healthy
+  // page (run 52737730682). The expect() calls below auto-wait, so a
+  // genuinely missing navigation still fails.
+  const viewportWidth = page.viewportSize()?.width ?? 1280;
+  if (viewportWidth < 1024) {
+    await expect(openButton).toBeVisible();
     await expect(openButton).toHaveAttribute("data-client-ready", "true");
     await expect(openButton).toHaveAttribute("aria-expanded", "false");
     await openButton.click();
