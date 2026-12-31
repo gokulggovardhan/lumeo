@@ -29,6 +29,12 @@ import {
   type DocumentSession,
 } from "@/lib/pdf/workspace/session";
 import {
+  createWorkspaceViewContext,
+  reconcileWorkspaceViewContext,
+  updateWorkspaceViewContext,
+  type WorkspaceViewContext,
+} from "@/lib/pdf/workspace/viewContext";
+import {
   createWorkspaceRuntime,
   createWorkspaceRuntimeFromSession,
   mergeWorkspaceSessions,
@@ -197,6 +203,19 @@ function assertContinuationTransfer(
 const WorkspaceDocumentContext =
   createContext<WorkspaceDocumentContextValue | null>(null);
 
+/**
+ * View context (current page / selection / zoom / fit / scroll) lives in
+ * a separate context so page and zoom updates do not re-render every
+ * useWorkspaceDocument consumer. In-memory only, like the document.
+ */
+export type WorkspaceViewContextValue = {
+  viewContext: WorkspaceViewContext;
+  updateViewContext: (patch: Partial<WorkspaceViewContext>) => void;
+};
+
+const WorkspaceViewContextState =
+  createContext<WorkspaceViewContextValue | null>(null);
+
 function createId(prefix: string): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
     return `${prefix}:${crypto.randomUUID()}`;
@@ -249,6 +268,54 @@ export function WorkspaceDocumentProvider({
   const [documentHealth, setDocumentHealth] =
     useState<WorkspaceDocumentHealthFacts>({});
   const [draftUnsavedChanges, setDraftUnsavedChanges] = useState(false);
+  const [viewContext, setViewContext] = useState<WorkspaceViewContext>(() =>
+    createWorkspaceViewContext(),
+  );
+  const viewDocumentIdRef = useRef<string | null>(null);
+  const viewPageIdsRef = useRef<readonly string[]>([]);
+  const updateViewContext = useCallback(
+    (patch: Partial<WorkspaceViewContext>) => {
+      setViewContext((current) => updateWorkspaceViewContext(current, patch));
+    },
+    [],
+  );
+  // Reset on document identity change (new document / clear), reconcile
+  // on page topology change (reorder/delete/insert, undo/redo). A
+  // revision publish of the same document keeps the preserved page.
+  useEffect(() => {
+    if (!document) {
+      if (viewDocumentIdRef.current !== null) {
+        viewDocumentIdRef.current = null;
+        viewPageIdsRef.current = [];
+        setViewContext(createWorkspaceViewContext());
+      }
+      return;
+    }
+    const documentId = document.session.state.document.id;
+    const pageIds = document.session.state.document.pages
+      .filter((page) => !page.deleted)
+      .map((page) => page.id);
+    if (viewDocumentIdRef.current !== documentId) {
+      viewDocumentIdRef.current = documentId;
+      viewPageIdsRef.current = pageIds;
+      setViewContext(createWorkspaceViewContext(pageIds[0] ?? null));
+      return;
+    }
+    const previousPageIds = viewPageIdsRef.current;
+    const topologyChanged =
+      previousPageIds.length !== pageIds.length ||
+      previousPageIds.some((id, index) => id !== pageIds[index]);
+    if (topologyChanged) {
+      viewPageIdsRef.current = pageIds;
+      setViewContext((current) =>
+        reconcileWorkspaceViewContext(current, previousPageIds, pageIds),
+      );
+    }
+  }, [document]);
+  const viewContextValue = useMemo<WorkspaceViewContextValue>(
+    () => ({ viewContext, updateViewContext }),
+    [updateViewContext, viewContext],
+  );
   const reportDraftUnsavedChanges = useCallback((dirty: boolean) => {
     setDraftUnsavedChanges(dirty);
   }, []);
@@ -647,7 +714,9 @@ export function WorkspaceDocumentProvider({
 
   return (
     <WorkspaceDocumentContext.Provider value={value}>
-      {children}
+      <WorkspaceViewContextState.Provider value={viewContextValue}>
+        {children}
+      </WorkspaceViewContextState.Provider>
     </WorkspaceDocumentContext.Provider>
   );
 }
@@ -657,6 +726,16 @@ export function useWorkspaceDocument(): WorkspaceDocumentContextValue {
   if (!context) {
     throw new Error(
       "useWorkspaceDocument must be used inside WorkspaceDocumentProvider.",
+    );
+  }
+  return context;
+}
+
+export function useWorkspaceViewContext(): WorkspaceViewContextValue {
+  const context = useContext(WorkspaceViewContextState);
+  if (!context) {
+    throw new Error(
+      "useWorkspaceViewContext must be used inside WorkspaceDocumentProvider.",
     );
   }
   return context;
