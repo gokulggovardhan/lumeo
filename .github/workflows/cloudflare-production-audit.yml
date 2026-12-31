@@ -312,6 +312,18 @@ jobs:
 
   browser-production:
     name: Browser smoke — PDF.js + HEIC
+    # Serialize the two jobs that hit live production. Running the curl
+    # audit and the three-browser smoke in parallel piles concurrent
+    # uncached SSR document/API requests onto the Free-plan Worker
+    # (10 ms CPU / 128 MB per isolate) and triggered Error 1102
+    # "Worker exceeded resource limits" document 503s in run
+    # 52879187108 (2026-12-31), while the same routes returned 200
+    # minutes later. Ordering only: !cancelled() keeps this job
+    # running even when the curl audit fails, so coverage is
+    # unchanged. The Edit-runtime comparison job stays parallel
+    # because it only talks to local servers.
+    needs: audit-production
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
 
