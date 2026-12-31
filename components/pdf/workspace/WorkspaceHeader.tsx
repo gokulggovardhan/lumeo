@@ -50,7 +50,8 @@ export function WorkspaceHeader() {
     redoWorkspace,
     continueCurrent,
   } = useWorkspaceDocument();
-  const { download, error: downloadError } = useWorkspaceDownload();
+  const { download, error: downloadError, busy: downloadBusy } =
+    useWorkspaceDownload();
 
   if (!document || !isWorkspaceHeaderRoute(pathname)) return null;
 
@@ -231,10 +232,12 @@ export function WorkspaceHeader() {
                 aria-describedby={
                   downloadState.reason ? downloadReasonId : undefined
                 }
-                disabled={downloadState.disabled}
-                onClick={() => download()}
+                disabled={downloadState.disabled || downloadBusy}
+                aria-busy={downloadBusy || undefined}
+                loading={downloadBusy}
+                onClick={() => void download()}
               >
-                Download
+                {downloadBusy ? "Verifying…" : "Download"}
               </AuraButton>
             </span>
           ) : null}
