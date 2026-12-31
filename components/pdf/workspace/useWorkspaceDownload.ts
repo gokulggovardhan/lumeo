@@ -49,6 +49,11 @@ export function useWorkspaceDownload() {
       const safeName = workspaceDownloadFileName(
         requestedName ?? document.revision.fileName,
       );
+      // The export lifecycle stamps activeArea "export" (Finish owns
+      // it there). A header download from Edit/Pages/Sign/Add must
+      // restore the area the user is actually in, on success and on
+      // failure, or navigation/undo routing would claim Finish.
+      const previousArea = document.session.state.activeArea;
       let exporting = document.session;
 
       try {
@@ -68,13 +73,29 @@ export function useWorkspaceDownload() {
         link.remove();
         window.setTimeout(() => URL.revokeObjectURL(url), 0);
 
-        replaceSession(completeWorkspaceExport(exporting));
+        const completed = completeWorkspaceExport(exporting);
+        replaceSession(
+          previousArea === "export"
+            ? completed
+            : {
+                ...completed,
+                state: { ...completed.state, activeArea: previousArea },
+              },
+        );
         setOutcome({ revision: revisionNumber, error: "", downloaded: true });
         trackAnalytics({ eventName: "workspace_completed" });
         return true;
       } catch {
         try {
-          replaceSession(failWorkspaceExport(exporting));
+          const failed = failWorkspaceExport(exporting);
+          replaceSession(
+            previousArea === "export"
+              ? failed
+              : {
+                  ...failed,
+                  state: { ...failed.state, activeArea: previousArea },
+                },
+          );
         } catch {
           // The export may have failed before an exporting state existed.
         }
