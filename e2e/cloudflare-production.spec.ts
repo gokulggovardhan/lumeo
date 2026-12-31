@@ -65,8 +65,31 @@ test.beforeAll(async () => {
   await writeFixtures();
 });
 
+// Error 1102 evidence (run 52879187108, 2026-12-31): the document
+// itself returned HTTP 503 "Worker exceeded resource limits" for
+// /pdf/edit, /heic-to-jpeg and /pdf/crop, and the tiny
+// /api/public/announcements + /api/analytics/setting calls 503'd in
+// the same window, while the same routes returned 200 minutes
+// later. Asserting the document status here names that failure
+// immediately instead of masking it as a 30 s "upload control not
+// found" locator timeout. No timeout is weakened.
+async function gotoDocumentOk(
+  page: import("@playwright/test").Page,
+  pathname: string,
+) {
+  const response = await page.goto(pathname, {
+    waitUntil: "domcontentloaded",
+  });
+  expect(
+    response?.status(),
+    `${pathname} document must return HTTP 200; a 503 here is ` +
+      "Cloudflare Error 1102 (Worker exceeded resource limits), " +
+      "not a missing workspace control",
+  ).toBe(200);
+}
+
 async function openEditPdfReady(page: import("@playwright/test").Page) {
-  await page.goto("/pdf/edit", { waitUntil: "domcontentloaded" });
+  await gotoDocumentOk(page, "/pdf/edit");
   await expect(page.locator("[data-edit-client-ready='true']")).toBeAttached({
     timeout: 30_000,
   });
@@ -76,7 +99,7 @@ async function openUploadWorkspaceReady(
   page: import("@playwright/test").Page,
   pathname: string,
 ) {
-  await page.goto(pathname, { waitUntil: "domcontentloaded" });
+  await gotoDocumentOk(page, pathname);
   await expect(page.locator('input[type="file"]').first()).toHaveAttribute(
     "data-upload-client-ready",
     "true",
