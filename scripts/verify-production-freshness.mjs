@@ -12,6 +12,16 @@ function fail(message) {
   throw new Error(message);
 }
 
+// Bounded public edge-cache contract (Error 1102 Batch 1,
+// owner-approved 2027-01-01): public documents may use
+// s-maxage<=60 + stale-while-revalidate<=300 with max-age=0, and a
+// Cloudflare HIT is allowed only inside that bound. Anything longer,
+// immutable, or browser-cached (public max-age>0) still fails, so a
+// deploy/admin change propagates within the approved window.
+/**
+ * @param {Headers} headers
+ * @param {string} pathname
+ */
 export function assertDocumentCacheIsReleaseSafe(headers, pathname) {
   const cacheControl = (headers.get("cache-control") ?? "").toLowerCase();
   const cloudflareCacheStatus = (headers.get("cf-cache-status") ?? "").toLowerCase();
@@ -20,16 +30,45 @@ export function assertDocumentCacheIsReleaseSafe(headers, pathname) {
     fail(`${pathname} document response must not be immutable`);
   }
 
-  const isPublic = /(?:^|,)\s*public(?:\s|,|$)/.test(cacheControl);
-  const positiveSharedTtl = [...cacheControl.matchAll(/(?:s-maxage|max-age)\s*=\s*(\d+)/g)]
-    .some((match) => Number(match[1]) > 0);
+  const directives = new Map();
+  for (const part of cacheControl.split(",")) {
+    const [name, value] = part.trim().split("=").map((piece) => piece?.trim());
+    if (name) directives.set(name, value === undefined ? null : Number(value));
+  }
+  const isPublic = directives.has("public");
+  const maxAge = directives.get("max-age");
+  const sMaxAge = directives.get("s-maxage");
+  const staleWhileRevalidate = directives.get("stale-while-revalidate");
+  const staleIfError = directives.get("stale-if-error");
 
-  if (isPublic && positiveSharedTtl) {
-    fail(`${pathname} document response must not use a positive public cache TTL`);
+  for (const [name, value] of [["max-age", maxAge], ["s-maxage", sMaxAge], ["stale-while-revalidate", staleWhileRevalidate], ["stale-if-error", staleIfError]]) {
+    if (value !== undefined && !Number.isFinite(value)) {
+      fail(`${pathname} document response has a malformed ${name} cache directive`);
+    }
+  }
+  if (isPublic && maxAge !== undefined && maxAge > 0) {
+    fail(`${pathname} document response must not use a positive public max-age (browser TTL)`);
+  }
+  if (sMaxAge !== undefined && sMaxAge > 60) {
+    fail(`${pathname} document response s-maxage must not exceed the bounded 60s public edge TTL`);
+  }
+  if (staleWhileRevalidate !== undefined && staleWhileRevalidate > 300) {
+    fail(`${pathname} document response stale-while-revalidate must not exceed the bounded 300s`);
+  }
+  if (staleIfError !== undefined && staleIfError > 300) {
+    fail(`${pathname} document response stale-if-error must not exceed the bounded 300s`);
   }
 
   if (cloudflareCacheStatus === "hit") {
-    fail(`${pathname} document response must not be served from the Cloudflare cache`);
+    const boundedHit =
+      isPublic &&
+      sMaxAge !== undefined &&
+      sMaxAge <= 60 &&
+      (maxAge === undefined || maxAge === 0) &&
+      (staleWhileRevalidate === undefined || staleWhileRevalidate <= 300);
+    if (!boundedHit) {
+      fail(`${pathname} document response must not be served from the Cloudflare cache outside the bounded public TTL`);
+    }
   }
 }
 
@@ -43,7 +82,7 @@ export function assertHashedAssetIsImmutable(headers, assetUrl) {
 }
 
 // Only public response metadata is recorded; never cookies, bodies or query strings.
-const SAFE_HEADERS = ["date", "cache-control", "cf-cache-status", "cf-ray", "content-type", "server", "strict-transport-security"];
+const SAFE_HEADERS = ["date", "cache-control", "cf-cache-status", "cf-ray", "content-type", "server", "strict-transport-security", "x-lumeo-edge-cache"];
 
 async function fetchOrFail(fetchImpl, url, init = {}, evidence = [], expectedStatus = 200) {
   const item = { path: new URL(url).pathname, method: init.method ?? "GET", timestamp: new Date().toISOString() };
