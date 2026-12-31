@@ -53,9 +53,12 @@ test("panel is presentational, client-only and storage/network free", () => {
   );
 });
 
-test("desktop health strip folds into the panel; mobile strip remains", () => {
+test("desktop health strip folds into the panel only where the panel mounts", () => {
   const health = read("components/pdf/workspace/WorkspaceDocumentHealth.tsx");
-  assert.match(health, /lg:hidden/);
+  // Route-aware (verifier defect): Finish has no contextual panel,
+  // so an unconditional lg:hidden made suggestions vanish there.
+  assert.match(health, /isWorkspacePanelRoute\(pathname\) \? "lg:hidden"/);
+  assert.match(health, /usePathname/);
   assert.match(health, /aria-label="Document suggestions"/);
 });
 
@@ -65,6 +68,13 @@ test("zoom consumers are wired and non-consumers keep the read-only chip", () =>
   assert.match(status, /aria-label="Zoom in"/);
   assert.match(status, /aria-label="Zoom out"/);
   assert.match(status, /data-workspace-view-chip/);
+  // No duplicated "Fit width" chip + button: the zoom-route chip
+  // shows the zoom percentage only; the pressed fit button names
+  // the mode.
+  assert.doesNotMatch(
+    status,
+    /fitMode === "custom"\s*\? workspaceZoomLabel/,
+  );
 
   const sign = read("components/pdf/SignPdfTool.tsx");
   assert.match(sign, /signStageWidthPercent/);
@@ -72,7 +82,9 @@ test("zoom consumers are wired and non-consumers keep the read-only chip", () =>
   assert.doesNotMatch(sign, /Deliberately not built or since removed: zoom/);
 
   const organize = read("components/pdf/OrganizePdfTool.tsx");
-  assert.match(organize, /organizeGridColumns/);
+  assert.match(organize, /organizeGridMinCardPx/);
+  assert.match(organize, /repeat\(auto-fill, minmax\(min\(100%,/);
+  assert.doesNotMatch(organize, /xl:grid-cols-5/);
   assert.match(organize, /data-organize-current/);
   assert.match(organize, /item\.id === viewContext\.currentPageId/);
 
@@ -80,4 +92,9 @@ test("zoom consumers are wired and non-consumers keep the read-only chip", () =>
   assert.match(edit, /useWorkspaceViewContext/);
   assert.match(edit, /viewContext\.fitMode === "custom"/);
   assert.doesNotMatch(edit, /const \[zoom, setZoom\] = useState\(1\)/);
+  // Arrival page sync (verifier defect): Edit derives its page from
+  // the shared view context, so canvas and status bar agree.
+  assert.match(edit, /editPageIds\.indexOf\(viewContext\.currentPageId\)/);
+  assert.match(edit, /contextPageIndex >= 0 \? contextPageIndex : localPageIndex/);
+  assert.doesNotMatch(edit, /const \[pageIndex, setPageIndex\] = useState\(0\)/);
 });
