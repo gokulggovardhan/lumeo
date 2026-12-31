@@ -687,14 +687,14 @@ test("unified header and status bar preserve the Sign page and download the curr
   const status = page.locator("[data-workspace-status-bar]");
   await expect(status).toBeVisible();
   await expect(status.locator("[data-workspace-status-page]")).toHaveText(
-    "Page 1 of 2",
+    "Page 1 / 2",
   );
   await expect(status.locator("[data-workspace-view-chip]")).toContainText(
     "100%",
   );
   await status.getByRole("button", { name: "Next page" }).click();
   await expect(status.locator("[data-workspace-status-page]")).toHaveText(
-    "Page 2 of 2",
+    "Page 2 / 2",
   );
 
   // The preserved page moves the wired Sign canvas on arrival.
@@ -704,7 +704,7 @@ test("unified header and status bar preserve the Sign page and download the curr
     page.getByRole("img", { name: "Page 2 preview", exact: true }),
   ).toBeVisible({ timeout: 90_000 });
   await expect(status.locator("[data-workspace-status-page]")).toHaveText(
-    "Page 2 of 2",
+    "Page 2 / 2",
   );
 
   // Status Prev moves Sign back; Sign's own pager updates the status bar.
@@ -714,7 +714,7 @@ test("unified header and status bar preserve the Sign page and download the curr
   ).toBeVisible({ timeout: 90_000 });
   await page.getByRole("button", { name: "Next →", exact: true }).click();
   await expect(status.locator("[data-workspace-status-page]")).toHaveText(
-    "Page 2 of 2",
+    "Page 2 / 2",
   );
 
   // Header Download exports the current materialized revision.
