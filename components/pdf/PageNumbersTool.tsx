@@ -483,6 +483,13 @@ export default function PageNumbersTool() {
           bytes={pdf.bytes}
           pageCount={pdf.pageCount}
           document={workspaceDocument}
+          draftState={
+            JSON.stringify(config) !== JSON.stringify(createDefaultPageNumbersConfig()) ||
+            pageRangeInput !== "" ||
+            exportedBytes
+              ? "dirty"
+              : "clean"
+          }
         />
       ) : null}
 
