@@ -10,6 +10,7 @@ import {
   workspaceDownloadFileName,
 } from "./useWorkspaceDownload";
 import { WorkspaceJourney } from "./WorkspaceJourney";
+import { WorkspaceSecondaryExports } from "./WorkspaceSecondaryExports";
 import { WorkspaceFlowCreator } from "./WorkspaceFlowCreator";
 
 function formatBytes(value: number): string {
@@ -180,6 +181,8 @@ export function WorkspaceFinish() {
           </div>
         </div>
       </div>
+
+      <WorkspaceSecondaryExports name={name} />
 
       <WorkspaceFlowCreator
         key={`${currentDocument.id}:${currentDocument.revision.number}:${currentDocument.session.history.cursor}`}
