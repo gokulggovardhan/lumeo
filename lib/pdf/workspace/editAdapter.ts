@@ -189,6 +189,13 @@ function projectOperation(
         sourceOperationId: operation.id,
         sourceSequence: operation.sequence,
         sourceKind: operation.kind,
+        // Element type only (e.g. "whiteout") so the download guard can
+        // distinguish whiteout from true redaction. Never content,
+        // geometry or text.
+        ...(operation.kind === "insertElement" ||
+        operation.kind === "deleteElement"
+          ? { elementType: operation.element.type }
+          : {}),
       },
       undoable: true,
       affectsPreview: true,
