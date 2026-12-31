@@ -1007,13 +1007,17 @@ a:active {
   }
 }
 
+/* Translate only, never opacity: this header carries white text
+ * (BrandLockup eyebrow, PDF Tools button) over the light PDF page
+ * behind the sticky bar, so a fade drops it below WCAG AA contrast
+ * mid-entrance (axe color-contrast x2 on connected Workspace Edit).
+ * Settled white on the glass tint is ~12.8:1. Guard:
+ * tests/workspace-edit-header-contrast.test.ts. */
 @keyframes lumeo-nav-enter {
   from {
-    opacity: 0;
     transform: translateY(-7px);
   }
   to {
-    opacity: 1;
     transform: translateY(0);
   }
 }
