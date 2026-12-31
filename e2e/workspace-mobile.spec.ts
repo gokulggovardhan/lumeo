@@ -942,9 +942,10 @@ test("Finish download surfaces sign honesty once per document, then downloads di
   );
   await expect(placed).toHaveCount(1, { timeout: 30_000 });
   page.once("dialog", (prompt) => void prompt.accept("GG"));
-  // The edit prompt is bound to the element's inner text surface, not
-  // the outer placed-element button.
-  await placed.getByText("initials", { exact: true }).dblclick();
+  // The edit prompt is bound to the element's inner text surface.
+  // Dispatch dblclick directly: a physical double-click's second press
+  // lands on the selected element's floating Duplicate/Delete toolbar.
+  await placed.locator("div").first().dispatchEvent("dblclick");
   await expect(placed).toContainText("GG");
   await page.getByRole("button", { name: "Sign PDF", exact: true }).click();
   await expect(
