@@ -46,6 +46,86 @@ test("mobile Workspace navigation preserves connected-document routing and acces
   assert.match(nav, /aria-label="PDF Workspace mobile navigation"/);
   assert.match(nav, /aria-expanded=\{moreOpen\}/);
   assert.match(nav, /aria-controls="workspace-mobile-more"/);
-  assert.match(nav, /event\.key !== "Escape"/);
-  assert.match(nav, /moreButtonRef\.current\?\.focus\(\)/);
+  // Batch B: Esc handling and focus return live in WorkspaceSheet;
+  // the nav passes its More button as the focus-return target.
+  const sheet = read("components/pdf/workspace/WorkspaceSheet.tsx");
+  assert.match(sheet, /event\.key === "Escape"/);
+  assert.match(nav, /returnFocusRef=\{moreButtonRef\}/);
+  assert.match(sheet, /previouslyFocused\.focus\(\)/);
+});
+
+test("Batch B More is one modal bottom sheet, not a second popover pattern", () => {
+  const nav = read("components/pdf/workspace/WorkspaceMobileNav.tsx");
+  const sheet = read("components/pdf/workspace/WorkspaceSheet.tsx");
+
+  // Single sheet host: More tools + contextual panel are sections of
+  // the one WorkspaceSheet; no absolute popover menu remains.
+  assert.match(nav, /<WorkspaceSheet/);
+  assert.equal(nav.match(/<WorkspaceSheet/g)?.length, 1);
+  assert.doesNotMatch(nav, /aura-menu-reveal|absolute bottom-\[calc\(100%/);
+  assert.match(nav, /aria-haspopup="dialog"/);
+  assert.match(nav, /title="More tools"/);
+  assert.match(nav, /returnFocusRef=\{moreButtonRef\}/);
+
+  // Contextual panel joins as a lazy client-only sheet section on
+  // panel routes only (never Finish/Merge/Split/standalone), so it
+  // adds no SSR weight and never enters protected route bundles.
+  assert.match(nav, /dynamic\(/);
+  assert.match(nav, /import\("\.\/WorkspaceContextPanel"\)/);
+  assert.match(nav, /WorkspaceContextPanelSheetSection/);
+  assert.match(nav, /ssr: false/);
+  assert.match(nav, /isWorkspacePanelRoute\(pathname\)/);
+
+  // Sheet dialog contract: modal, labelled, safe-area, scroll lock,
+  // Esc/backdrop close, focus trap and focus return, mobile only.
+  assert.match(sheet, /^"use client";/);
+  assert.match(sheet, /role="dialog"/);
+  assert.match(sheet, /aria-modal="true"/);
+  assert.match(sheet, /aria-labelledby=\{titleId\}/);
+  assert.match(sheet, /data-workspace-sheet/);
+  assert.match(sheet, /safe-area-inset-bottom/);
+  assert.match(sheet, /lg:hidden/);
+  assert.match(sheet, /event\.key === "Escape"/);
+  assert.match(sheet, /data-workspace-sheet-dismiss/);
+  assert.match(sheet, /onClick=\{onClose\}/);
+  assert.match(sheet, /event\.key !== "Tab"/);
+  assert.match(sheet, /previouslyFocused\.focus\(\)/);
+  assert.match(sheet, /document\.body\.style\.overflow = "hidden"/);
+  assert.match(sheet, /document\.body\.style\.overflow = previousOverflow/);
+  assert.match(sheet, /overscroll-contain/);
+  assert.match(sheet, /motion-reduce:transition-none/);
+
+  // No document data storage, network or analytics in either file.
+  for (const source of [nav, sheet]) {
+    assert.doesNotMatch(
+      source,
+      /localStorage|sessionStorage|indexedDB|fetch\(|XMLHttpRequest|analytics|track\(/i,
+    );
+  }
+});
+
+test("Batch B sheet closes on desktop crossing and panel content is shared", () => {
+  const nav = read("components/pdf/workspace/WorkspaceMobileNav.tsx");
+  const panel = read("components/pdf/workspace/WorkspaceContextPanel.tsx");
+
+  // A hidden lg sheet must not keep scroll lock / focus trap alive.
+  assert.match(nav, /min-width: 1024px/);
+  assert.match(nav, /const moreOpen = openPath === pathname && !desktop;/);
+  assert.match(nav, /if \(media\.matches\) setOpenPath\(null\);/);
+
+  // Desktop panel and mobile sheet section render the same content
+  // component; sheet navigation closes the sheet before routing and
+  // only after continueCurrent succeeds.
+  assert.match(panel, /export function WorkspaceContextPanelContent/);
+  assert.match(panel, /export function WorkspaceContextPanelSheetSection/);
+  assert.equal(panel.match(/<WorkspaceContextPanelContent/g)?.length, 2);
+  assert.match(panel, /data-workspace-context-panel-sheet/);
+  assert.match(
+    panel,
+    /if \(!continueCurrent\(target\)\) return;\s+onNavigate\?\.\(\);\s+router\.push/,
+  );
+  // Desktop collapse controls and geometry hooks are preserved.
+  assert.match(panel, /aria-label="Hide document panel"/);
+  assert.match(panel, /aria-label="Show document panel"/);
+  assert.match(panel, /data-collapsed="true"/);
 });
