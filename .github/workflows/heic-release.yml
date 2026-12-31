@@ -2,6 +2,10 @@ name: HEIC Release Gate
 
 on:
   pull_request:
+    # Mail reduction: heavy gate runs on ready PRs only (job if below);
+    # draft pushes get core Lumeo CI Validate only. ready_for_review
+    # re-triggers this gate at the exact head before merge.
+    types: [opened, synchronize, reopened, ready_for_review]
     branches:
       - main
     paths:
@@ -9,6 +13,7 @@ on:
       - 'components/heic/**'
       - 'lib/heic-to-jpeg/**'
       - 'components/pdf/workspace/ToolWorkspace.tsx'
+      - 'components/pdf/CompactToolModule.tsx'
       - 'e2e/heic-to-jpeg.spec.ts'
       - 'playwright.config.ts'
       - 'package.json'
@@ -24,6 +29,7 @@ concurrency:
 
 jobs:
   verify:
+    if: github.event.pull_request.draft == false
     name: Verify HEIC Chromium, WebKit and Firefox
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -36,8 +42,12 @@ jobs:
       - run: npm ci
       - name: HEIC unit and inspection tests
         run: node --no-warnings --test --experimental-strip-types tests/heic-to-jpeg.test.ts inspector/*.test.ts
-      - name: Type check
-        run: npx tsc --noEmit
+      # No global type check / production build / Worker bundle steps
+      # here: Lumeo CI Validate runs all of them on every PR, and
+      # duplicating them mailed a second HEIC failure for one unrelated
+      # type error (2026-12-31 runs 52900145126 and 52900621582, both
+      # failing only at Type check). This gate keeps HEIC-specific unit,
+      # lint, fixture and three-browser E2E proof.
       - name: HEIC lint
         run: npm exec eslint -- app/heic-to-jpeg/page.tsx components/heic/HeicToJpegTool.tsx components/pdf/workspace/ToolWorkspace.tsx lib/heic-to-jpeg e2e/heic-to-jpeg.spec.ts
       - name: Generate high-resolution HEIC regression fixture
@@ -63,9 +73,3 @@ jobs:
           # only, see lib/public-catalog/data.ts) keeps the tool usable.
           LUMEO_CATALOG_FIXTURE: "1"
         run: npm run test:e2e -- e2e/heic-to-jpeg.spec.ts --project=chromium --project=webkit --project=firefox
-      - name: Production build
-        run: npm run build
-      - name: Build Cloudflare Worker
-        run: npm run build:vinext
-      - name: Validate Cloudflare Worker bundle
-        run: npx vinext-cloudflare deploy --dry-run --config dist/server/wrangler.json

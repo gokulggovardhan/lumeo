@@ -262,6 +262,11 @@ const TOOL_SEO: Record<string, ToolSeoEntry> = {
       "Rotate or duplicate individual pages",
       "Remove unwanted pages before export",
     ],
+    relatedTools: [
+      { href: "/pdf/crop", label: "Crop PDF pages" },
+      { href: "/pdf/page-numbers", label: "Add PDF page numbers" },
+      { href: "/pdf/edit", label: "Edit PDF online" },
+    ],
     faqs: [
       {
         question: "Can I undo page changes before exporting?",
@@ -285,6 +290,11 @@ const TOOL_SEO: Record<string, ToolSeoEntry> = {
       "Extract text from selected PDF pages",
       "Search the extracted text in the browser",
       "Export supported text results as TXT, JSON, or CSV",
+    ],
+    relatedTools: [
+      { href: "/pdf/pdf-to-word", label: "Convert PDF to Word" },
+      { href: "/pdf/edit", label: "Edit PDF online" },
+      { href: "/pdf/word-to-pdf", label: "Convert Word to PDF" },
     ],
     faqs: [
       {
@@ -378,6 +388,11 @@ const TOOL_SEO: Record<string, ToolSeoEntry> = {
       "Use supported aspect-ratio controls",
       "Apply the crop to selected PDF pages",
     ],
+    relatedTools: [
+      { href: "/pdf/organize", label: "Organize PDF pages" },
+      { href: "/pdf/edit", label: "Edit PDF online" },
+      { href: "/pdf/pdf-to-jpg", label: "Convert PDF to JPG" },
+    ],
     faqs: [
       {
         question: "Does cropping permanently redact hidden content?",
@@ -435,6 +450,11 @@ const TOOL_SEO: Record<string, ToolSeoEntry> = {
       "Add running header or footer text",
       "Choose placement and supported page range",
       "Preview the result before final download",
+    ],
+    relatedTools: [
+      { href: "/pdf/page-numbers", label: "Add PDF page numbers" },
+      { href: "/pdf/watermark", label: "Add a PDF watermark" },
+      { href: "/pdf/edit", label: "Edit PDF online" },
     ],
     faqs: [
       {
@@ -527,6 +547,11 @@ const TOOL_SEO: Record<string, ToolSeoEntry> = {
       "Convert HTML fragments or full documents",
       "Apply CSS and preview the rendered result",
       "Choose supported page size, orientation, and margins",
+    ],
+    relatedTools: [
+      { href: "/pdf/word-to-pdf", label: "Convert Word to PDF" },
+      { href: "/pdf/edit", label: "Edit PDF online" },
+      { href: "/pdf/compress", label: "Compress the generated PDF" },
     ],
     faqs: [
       {
