@@ -23,13 +23,18 @@ import test from "node:test";
 // CPU-vs-memory outcome (exceededCpu vs exceededMemory) needs
 // Workers Logs, which this repo's tooling cannot read.
 //
-// This guard pins the bounded mitigation only: live-production
-// audit jobs are serialized, browser parallelism stays at one
-// worker, and a 1102 document failure is named immediately. It
-// also pins that no silent edge HTML cache is introduced here:
-// that would break the freshness contract and needs an explicit
-// owner decision (edge cache vs prerender vs paid plan), as does
-// any CPU-limit increase. No timeout is weakened anywhere below.
+// This guard pins the bounded mitigation: live-production audit
+// jobs are serialized, browser parallelism stays at one worker, and
+// a 1102 document failure is named immediately. No timeout is
+// weakened anywhere below.
+//
+// Owner decision 2027-01-01: the ₹0 prerender + edge-cache hybrid
+// is approved. Batch 1 ships the bounded public edge cache
+// (allowlist-only HTML/JSON, 60 s fresh + 300 s
+// stale-while-revalidate, build-SHA keys, admin best-effort purge,
+// warm script) under the updated bounded freshness contract. A
+// CPU-limit increase remains a paid-plan owner decision and must
+// never ride along.
 
 function read(path: string) {
   return readFileSync(path, "utf8");
@@ -85,9 +90,31 @@ test("production browser smoke stays single-worker and names 1102 immediately", 
   assert.match(spec, /timeout: 30_000/);
 });
 
-test("no silent edge HTML cache or CPU-limit change rides this mitigation", () => {
+test("owner-approved bounded edge cache ships, CPU limit unchanged", () => {
   const worker = read("worker/index.ts");
-  assert.doesNotMatch(worker, /caches\.default|Cache API/);
+  assert.match(worker, /handlePublicEdgeCache/);
+  assert.match(worker, /purgePublicEdgeCache/);
+  assert.match(worker, /waitUntil/);
+
+  const cache = read("worker/public-html-cache.ts");
+  assert.match(cache, /caches/);
+  assert.match(cache, /PUBLIC_CACHE_FRESH_SECONDS = 60/);
+  assert.match(cache, /PUBLIC_CACHE_STALE_SECONDS = 300/);
+  assert.match(
+    cache,
+    /"public, max-age=0, s-maxage=60, stale-while-revalidate=300"/,
+  );
+  // Allowlist only: admin/API surfaces are never cacheable paths.
+  assert.doesNotMatch(cache, /"\/admin/);
+  assert.doesNotMatch(cache, /"\/api\/build-info"/);
+  assert.match(cache, /"\/pdf\/merge"/);
+  assert.match(cache, /"\/pdf\/split"/);
+  assert.match(cache, /"\/api\/public\/announcements"/);
+  assert.match(cache, /"\/api\/analytics\/setting"/);
+  // Build-SHA key rotation is the deploy purge.
+  assert.match(cache, /__lumeo_build/);
+  assert.match(cache, /LUMEO_BUILD_SHA/);
+
   const wrangler = read("wrangler.jsonc");
   assert.doesNotMatch(
     wrangler,
