@@ -28,6 +28,10 @@ test("Workspace onboarding reflects upload readiness and Finish without adding a
   assert.match(start, /ToolPrivacyNote/);
   assert.match(route, /<WorkspaceStart intro=\{<WorkspaceIntro \/>\} \/>/);
   assert.match(intro, /PDF Workspace/);
-  assert.match(finish, /fileForCurrentRevision/);
+  assert.match(finish, /useWorkspaceDownload/);
+  assert.match(
+    read("components/pdf/workspace/useWorkspaceDownload.ts"),
+    /fileForCurrentRevision/,
+  );
   assert.equal((finish.match(/variant="primary"/g) ?? []).length, 1);
 });

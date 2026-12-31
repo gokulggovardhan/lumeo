@@ -116,7 +116,7 @@ async function positionOf(page: Page) {
 }
 
 async function undoDisabled(page: Page) {
-  return page.getByRole("button", { name: "Undo", exact: true }).isDisabled();
+  return page.getByRole("button", { name: "Revert workspace revision", exact: true }).isDisabled();
 }
 
 async function semanticHistoryCount(page: Page) {
@@ -136,8 +136,14 @@ async function dragBy(page: Page, dx: number, dy: number, steps: number) {
   // regression focused on Sign's gesture/history invariant rather than on
   // where the canvas happens to land vertically as the workspace chrome
   // evolves.
-  await placed.scrollIntoViewIfNeeded();
+  // Centre it in every scrollable ancestor (page + the zoomable stage
+  // frame) so the fixed status bar cannot cover the hit target.
+  await placed.evaluate((node) =>
+    node.scrollIntoView({ block: "center", inline: "center" }),
+  );
   await expect(placed).toBeVisible();
+  // Let any smooth-scroll settle so mouse coordinates match the box.
+  await page.waitForTimeout(350);
 
   const box = await placed.boundingBox();
   if (!box) throw new Error("placed element has no box");
@@ -178,7 +184,7 @@ test("one drag is ONE undo entry -- a single undo returns the element and exhaus
     })
     .toBe(2);
 
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await page.getByRole("button", { name: "Revert workspace revision", exact: true }).click();
 
   await expect
     .poll(async () => positionOf(page), {
@@ -199,7 +205,7 @@ test("one drag is ONE undo entry -- a single undo returns the element and exhaus
   // the drag had left more than one entry, this second undo would move the
   // element again instead of deleting it.
   expect(await undoDisabled(page), "the placement entry should still be undoable").toBe(false);
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await page.getByRole("button", { name: "Revert workspace revision", exact: true }).click();
   await expect(page.locator(PLACED), "the second undo must remove the placement, not rewind more drag")
     .toHaveCount(0, { timeout: 30_000 });
   await expect
@@ -223,14 +229,14 @@ test("N pointermove events do NOT produce N history entries", async ({ page }) =
   expect(await positionOf(page)).not.toEqual(before);
 
   // One undo takes the whole drag.
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await page.getByRole("button", { name: "Revert workspace revision", exact: true }).click();
   await expect.poll(async () => positionOf(page), { timeout: 30_000 }).toEqual(before);
 
   // And nothing of the drag remains: the very next undo removes the
   // placement. If the 12 moves had become 12 entries, this undo would move
   // the element again instead of deleting it -- which is precisely what
   // position-only assertions miss, since the first undo still moves it.
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await page.getByRole("button", { name: "Revert workspace revision", exact: true }).click();
   await expect(page.locator(PLACED), "12 pointermoves must collapse to ONE history entry")
     .toHaveCount(0, { timeout: 30_000 });
 });
@@ -256,7 +262,7 @@ test("Sign export lifecycle is truthful and undo invalidates the published resul
     "false",
   );
 
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await page.getByRole("button", { name: "Revert workspace revision", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Download signed PDF", exact: true }),
   ).toHaveCount(0);

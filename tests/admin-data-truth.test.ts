@@ -2,6 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { PUBLIC_ROUTE_PATHS } from "../lib/public-site/routes.ts";
+import {
+  PUBLIC_CATALOG_CATEGORIES,
+  registryPublicTools,
+} from "../lib/tools/registry.ts";
 
 // Admin data-truth guard (owner screenshots 2026-12-28): seven tools showed
 // category "None" and SEO showed "0/27 configured" even though code defaults
@@ -12,7 +16,6 @@ const migration = readFileSync(
   "supabase/migrations/20261228050000_tool_categories_edit_image.sql",
   "utf8",
 );
-const fallback = readFileSync("lib/public-catalog/fallback.ts", "utf8");
 const seoPage = readFileSync("app/admin/(protected)/seo/page.tsx", "utf8");
 
 const editTools = ["sign", "edit", "watermark", "crop", "page-numbers", "header-footer"];
@@ -35,12 +38,23 @@ test("category migration backfills only null rows and fails loudly if incomplete
 });
 
 test("fallback catalog agrees with the migration, HEIC is Image Tools not Convert to PDF", () => {
-  assert.match(fallback, /"image-tools": \{[\s\S]*?name: "Image Tools",[\s\S]*?sortOrder: 60,/);
-  assert.match(fallback, /"edit-pdf": \{[\s\S]*?name: "Edit & Sign",[\s\S]*?sortOrder: 50,/);
-  assert.match(fallback, /"heic-to-jpeg": "image-tools",/);
-  assert.doesNotMatch(fallback, /"heic-to-jpeg": "convert-to-pdf"/);
+  // Signature Registry Phase 1a: the fallback listing is derived from
+  // lib/tools/registry.ts, so assert the derived values themselves
+  // (stronger than the previous source-text pins on fallback.ts).
+  const categoryBySlug = new Map(
+    PUBLIC_CATALOG_CATEGORIES.map((category) => [category.slug, category]),
+  );
+  assert.equal(categoryBySlug.get("image-tools")?.name, "Image Tools");
+  assert.equal(categoryBySlug.get("image-tools")?.sortOrder, 60);
+  assert.equal(categoryBySlug.get("edit-pdf")?.name, "Edit & Sign");
+  assert.equal(categoryBySlug.get("edit-pdf")?.sortOrder, 50);
+  const categorySlugByTool = new Map(
+    registryPublicTools().map((tool) => [tool.toolSlug, tool.categorySlug]),
+  );
+  assert.equal(categorySlugByTool.get("heic-to-jpeg"), "image-tools");
+  assert.notEqual(categorySlugByTool.get("heic-to-jpeg"), "convert-to-pdf");
   for (const slug of editTools) {
-    assert.match(fallback, new RegExp(`"?${slug}"?: "edit-pdf",`), slug);
+    assert.equal(categorySlugByTool.get(slug), "edit-pdf", slug);
   }
 });
 

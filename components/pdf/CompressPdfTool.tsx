@@ -50,6 +50,7 @@ import {
   L2WorkspacePanel,
   L2WorkspaceToolbar,
   ToolActionBar,
+  useUnifiedWorkspaceChrome,
 } from "@/components/pdf/workspace/ToolWorkspace";
 import { AuraOptionCard, AuraSegmentedControl, AuraStatus } from "@/components/ui/Aura";
 import { FileIcon } from "@/components/ui/FileIcon";
@@ -258,11 +259,13 @@ function CompressIcon() {
 }
 
 export default function CompressPdfTool() {
+  const unifiedChrome = useUnifiedWorkspaceChrome();
   const { availability, track } = useAnalytics();
   const {
     continuationTarget,
     takeContinuation,
     reportDocumentHealth,
+    requestWorkspaceAction,
   } = useWorkspaceDocument();
   const openedTrackedRef = useRef(false);
   const pdfJsDocRef = useRef<PDFDocumentProxy | null>(null);
@@ -329,6 +332,34 @@ export default function CompressPdfTool() {
     };
   }, [colour, customDpi, customQuality, expertMode, metadata, profile, quality, resolution]);
 
+  // Real draft truth (Batch C2): settings touched from defaults, a
+  // compression in flight, or a finished result not yet continued into
+  // the workspace would all be lost by header/mobile navigation.
+  const compressProfileBase = profiles[profile];
+  const compressDraftState =
+    isCompressing ||
+    result ||
+    compressionMode !== "quality" ||
+    // The recommended profile is applied automatically on load, so the
+    // untouched baseline is the recommendation, not a fixed default.
+    profile !== (analysis?.recommendation ?? "balanced") ||
+    targetPreset !== "400" ||
+    customTargetValue !== "400" ||
+    targetUnit !== "KB" ||
+    expertMode !== "profile" ||
+    resolution !==
+      (compressProfileBase.dpi >= 180
+        ? "dpi220"
+        : compressProfileBase.dpi <= 100
+          ? "dpi96"
+          : "dpi150") ||
+    quality !== compressProfileBase.qualityLabel ||
+    colour !== compressProfileBase.colour ||
+    metadata !== compressProfileBase.metadata ||
+    customDpi !== compressProfileBase.dpi ||
+    customQuality !== Math.round(compressProfileBase.quality * 100)
+      ? "dirty"
+      : "clean";
   const opportunityCopy = analysis?.intelligence.explanation ?? "";
 
   const profileLabel = profiles[profile].label;
@@ -1221,7 +1252,16 @@ export default function CompressPdfTool() {
     });
   }
 
-  async function handleCompress() {
+  function handleCompress() {
+    // Compress-lossy honesty at apply time (Batch C2): confirms only
+    // when compression bakes in earlier workspace edits or repeats;
+    // a first standalone compress keeps this tool's own quality copy.
+    requestWorkspaceAction({ kind: "apply", area: "optimize" }, () => {
+      void runCompress();
+    });
+  }
+
+  async function runCompress() {
     if (!analysis || isCompressing || blockingError) return;
     if (compressionMode === "target" && targetError) {
       setError(targetError);
@@ -1658,9 +1698,11 @@ export default function CompressPdfTool() {
             bytes={analysis.bytes}
             pageCount={analysis.pageCount}
             document={workspaceDocument}
+            draftState={compressDraftState}
           />
         ) : null}
         <L2WorkspaceHeader
+          preserveUnderUnifiedHeader
           title="Compressing your PDF"
           description={`${analysis.name} · ${formatFileSize(analysis.size)} · ${analysis.pageCount} page${analysis.pageCount === 1 ? "" : "s"}`}
         />
@@ -1711,6 +1753,7 @@ export default function CompressPdfTool() {
           bytes={analysis.bytes}
           pageCount={analysis.pageCount}
           document={workspaceDocument}
+          draftState={compressDraftState}
         />
       ) : null}
 
@@ -1721,7 +1764,9 @@ export default function CompressPdfTool() {
 
       <L2WorkspaceToolbar>
         <L2ToolbarButton onClick={resetTool}>Start new</L2ToolbarButton>
-        <span className="ml-auto text-xs font-bold text-[var(--text-subtle)]">{analysis.name}</span>
+        {!unifiedChrome ? (
+          <span className="ml-auto text-xs font-bold text-[var(--text-subtle)]">{analysis.name}</span>
+        ) : null}
       </L2WorkspaceToolbar>
 
       <L2WorkspaceGrid

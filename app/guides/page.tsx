@@ -20,7 +20,7 @@ import {
   signFaqs,
   splitFaqs,
   wordToPdfFaqs,
-} from "@/components/pdf/toolFaqs";
+} from "@/lib/tools/registry-content";
 import { withSeoOverride } from "@/lib/public-site/seo";
 
 const allFaqs = [

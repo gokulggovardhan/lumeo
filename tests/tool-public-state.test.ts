@@ -2,6 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { resolveEffectivePublicToolState } from "../lib/tools/public-state.ts";
+import {
+  pdfToolDefinitions,
+  registryPublicTools,
+} from "../lib/tools/registry.ts";
 import type { PublicToolStatus } from "../lib/public-catalog/types.ts";
 
 const expectedByStatus: Record<PublicToolStatus, { discoverable: boolean; usable: boolean }> = {
@@ -83,17 +87,24 @@ test("every functional public tool route renders behind the server state gate", 
 
 test("catalog unavailable listing still names every functional gated route", () => {
   const fallback = readFileSync("lib/public-catalog/fallback.ts", "utf8");
-  const registry = readFileSync("components/pdf/PdfToolRegistry.tsx", "utf8");
 
-  assert.match(fallback, /const localTools = pdfTools\.map/);
+  // Signature Registry Phase 1a: the fallback listing is derived from
+  // lib/tools/registry.ts; assert the derived listing itself (stronger
+  // than the previous source-text pins on fallback.ts/PdfToolRegistry).
+  assert.match(fallback, /registryPublicTools\(\)/);
   // A2 fail-closed: the registry listing only reaches public surfaces
   // through markCatalogUnavailable(), never as enabled/active tools.
   assert.match(fallback, /markCatalogUnavailable\(getRegistryPublicTools\(\)\)/);
   assert.doesNotMatch(fallback, /getFallbackPublicCatalog|getFallbackHomepageTools/);
-  assert.match(fallback, /tool\.slug === "organize" \? "reorder" : tool\.slug/);
+  const listedSlugs = new Set(registryPublicTools().map((tool) => tool.toolSlug));
+  // Organize is listed under its catalog slug "reorder".
+  assert.ok(listedSlugs.has("reorder"), "reorder");
   for (const slug of ["crop", "page-numbers", "header-footer", "heic-to-jpeg"]) {
-    assert.match(fallback, new RegExp(`slug: "${slug}"`));
+    assert.ok(listedSlugs.has(slug), slug);
   }
+  const definitionSlugs = new Set(
+    pdfToolDefinitions().map((definition) => definition.slug),
+  );
   for (const slug of [
     "merge",
     "split",
@@ -109,7 +120,8 @@ test("catalog unavailable listing still names every functional gated route", () 
     "edit",
     "watermark",
   ]) {
-    assert.match(registry, new RegExp(`slug: "${slug}"`));
+    assert.ok(definitionSlugs.has(slug), slug);
+    assert.ok(listedSlugs.has(slug === "organize" ? "reorder" : slug), slug);
   }
 });
 

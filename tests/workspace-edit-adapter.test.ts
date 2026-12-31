@@ -391,3 +391,51 @@ test("merged pages receive distinct source provenance and fill the page-map gap"
     "source-b",
   ]);
 });
+
+test("element operations carry elementType only, so whiteout is distinguishable from redaction", () => {
+  const pages = createSourcePages("source-a", 2);
+  const session = appendPdfEditOperations(createPdfEditSession(4096), [
+    {
+      kind: "insertElement",
+      element: {
+        id: "whiteout-1",
+        type: "whiteout",
+        pageIndex: 0,
+        xPct: 10,
+        yPct: 10,
+        widthPct: 30,
+        heightPct: 5,
+        color: "white",
+      },
+    },
+    {
+      kind: "insertElement",
+      element: {
+        id: "text-1",
+        type: "text",
+        pageIndex: 1,
+        xPct: 10,
+        yPct: 20,
+        widthPct: 30,
+        heightPct: 5,
+        text: "Private placed text",
+        fontSizePt: 12,
+        color: "#111111",
+        fontFamily: "helvetica",
+        bold: false,
+        italic: false,
+        underline: false,
+      },
+    },
+  ]);
+  const projection = projectPdfEditSessionToWorkspace(session, pages);
+  assert.equal(projection.compatible, true);
+  if (!projection.compatible) return;
+  assert.equal(projection.operations[0]?.parameters.elementType, "whiteout");
+  assert.equal(projection.operations[1]?.parameters.elementType, "text");
+  // No content, geometry or text leaks into workspace parameters.
+  const serialized = JSON.stringify(projection.operations);
+  assert.equal(serialized.includes("Private placed text"), false);
+  assert.equal(serialized.includes("xPct"), false);
+  assert.equal(serialized.includes("widthPct"), false);
+});

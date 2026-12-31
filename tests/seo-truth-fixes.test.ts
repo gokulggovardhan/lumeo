@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { TOOL_SEO_CONTENT } from "../lib/tools/registry-content.ts";
 import test from "node:test";
 
 // Phase 1b low-risk truth fixes (Signature Premium V1.0 prep, stream B).
@@ -27,21 +28,15 @@ const TOOL_ROUTES = [
   "/pdf/html-to-pdf",
 ];
 
+// Signature Registry Phase 1a: SEO copy lives in registry-content.ts
+// (verbatim, golden-checked); assertions below are unchanged in intent.
 function toolSeoEntries() {
-  const source = readFileSync("components/pdf/ToolSeoContent.tsx", "utf8");
-  const entries = new Map<string, string>();
-  const parts = source.split(/^ {2}"([^"]+)": \{$/m);
-  for (let i = 1; i < parts.length; i += 2) {
-    entries.set(parts[i], parts[i + 1]);
-  }
-  return entries;
+  return new Map(Object.entries(TOOL_SEO_CONTENT));
 }
 
-function relatedHrefs(block: string | undefined) {
-  if (!block) return null;
-  const match = block.match(/relatedTools: \[([\s\S]*?)\n {4}\],/);
-  if (!match) return null;
-  return [...match[1].matchAll(/href: "([^"]+)"/g)].map((m) => m[1]);
+function relatedHrefs(entry: (typeof TOOL_SEO_CONTENT)[string] | undefined) {
+  if (!entry?.relatedTools) return null;
+  return entry.relatedTools.map((tool) => tool.href);
 }
 
 test("every live tool page offers related-tool links (17/17)", () => {

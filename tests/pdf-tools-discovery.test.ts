@@ -43,20 +43,19 @@ test("discovery search exposes plain-language action vocabulary", () => {
   assert.equal(toolMatchesQuery(tile({ label: "Extract Text", aliases: ["copy text", "read text"] }), "read text"), true);
 });
 
-test("public category mapping keeps specialist tools in clear homes", () => {
-  const catalog = readFileSync("lib/tools/catalog.ts", "utf8");
-  const tiles = readFileSync("lib/tools/tiles.ts", "utf8");
-
-  assert.match(catalog, /organize: "Pages"/);
-  assert.match(catalog, /edit: "Edit"/);
-  assert.match(catalog, /"sign-fill": "Sign"/);
-  assert.match(catalog, /optimize: "Compress"/);
-  assert.match(catalog, /recognize: "OCR & Text"/);
-  assert.match(catalog, /"image-tools": "Images"/);
-
-  assert.match(tiles, /seal: "sign-fill"/);
-  assert.match(tiles, /"extract-text": "recognize"/);
-  assert.match(tiles, /"heic-to-jpeg": "image-tools"/);
+test("public category mapping keeps specialist tools in clear homes", async () => {
+  const { BRAND_GROUPS, DISCOVERY_CATEGORY_LABEL, getToolBySlug } = await import(
+    "../lib/tools/registry.ts"
+  );
+  assert.equal(DISCOVERY_CATEGORY_LABEL.organize, "Pages");
+  assert.equal(DISCOVERY_CATEGORY_LABEL.edit, "Edit");
+  assert.equal(DISCOVERY_CATEGORY_LABEL["sign-fill"], "Sign");
+  assert.equal(DISCOVERY_CATEGORY_LABEL.optimize, "Compress");
+  assert.equal(DISCOVERY_CATEGORY_LABEL.recognize, "OCR & Text");
+  assert.equal(DISCOVERY_CATEGORY_LABEL["image-tools"], "Images");
+  assert.equal(BRAND_GROUPS.find((g) => g.key === "seal")?.category, "sign-fill");
+  assert.equal(getToolBySlug("extract-text")?.category, "recognize");
+  assert.equal(getToolBySlug("heic-to-jpeg")?.category, "image-tools");
 });
 
 test("directory uses direct links, combined filters, live counts, and truthful availability", () => {
@@ -113,10 +112,10 @@ test("directory keeps heavy PDF engines out of its component graph", () => {
 
 test("resolved discovery availability comes from the shared public catalog status", () => {
   const resolver = readFileSync("lib/tools/resolve.ts", "utf8");
-  const tiles = readFileSync("lib/tools/tiles.ts", "utf8");
+  const registry = readFileSync("lib/tools/registry.ts", "utf8");
   assert.match(resolver, /resolveEffectivePublicToolState\(dbTool\)/);
   assert.match(resolver, /dbStatus: state\.status/);
-  assert.match(tiles, /action\.dbStatus === "maintenance"/);
-  assert.match(tiles, /action\.dbStatus === "coming_soon"/);
-  assert.match(tiles, /action\.dbStatus === "hidden"/);
+  assert.match(registry, /action\.dbStatus === "maintenance"/);
+  assert.match(registry, /action\.dbStatus === "coming_soon"/);
+  assert.match(registry, /action\.dbStatus === "hidden"/);
 });
