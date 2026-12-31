@@ -12,7 +12,7 @@ import {
   isWorkspaceRailRoute,
   isWorkspaceZoomRoute,
   nextWorkspaceZoom,
-  organizeGridColumns,
+  organizeGridMinCardPx,
   signStageWidthPercent,
 } from "../lib/pdf/workspace/presentation.ts";
 import type { WorkspacePage } from "../lib/pdf/workspace/model.ts";
@@ -113,12 +113,17 @@ test("zoom steps snap continuous zoom and stop at both ends", () => {
   assert.equal(nextWorkspaceZoom(Number.NaN, "in"), 1.25);
 });
 
-test("organize columns and sign stage width genuinely follow zoom/fit", () => {
-  assert.equal(organizeGridColumns({ zoom: 1, fitMode: "fit-width" }), null);
-  assert.equal(organizeGridColumns({ zoom: 0.5, fitMode: "custom" }), 8);
-  assert.equal(organizeGridColumns({ zoom: 1, fitMode: "custom" }), 5);
-  assert.equal(organizeGridColumns({ zoom: 2, fitMode: "custom" }), 2);
-  assert.equal(organizeGridColumns({ zoom: 4, fitMode: "custom" }), 1);
+test("organize min card width and sign stage width genuinely follow zoom/fit", () => {
+  // Container-adaptive density (verifier defect): a minimum card
+  // width for auto-fill, never viewport column counts that squeezed
+  // cards to ~52px between rail and panel at 1280px. The 118px
+  // floor keeps label + icons inside the card at max zoom-out.
+  assert.equal(organizeGridMinCardPx({ zoom: 1, fitMode: "fit-width" }), 132);
+  assert.equal(organizeGridMinCardPx({ zoom: 0.5, fitMode: "custom" }), 118);
+  assert.equal(organizeGridMinCardPx({ zoom: 1, fitMode: "custom" }), 132);
+  assert.equal(organizeGridMinCardPx({ zoom: 1.25, fitMode: "custom" }), 165);
+  assert.equal(organizeGridMinCardPx({ zoom: 2, fitMode: "custom" }), 264);
+  assert.equal(organizeGridMinCardPx({ zoom: 4, fitMode: "custom" }), 320);
 
   assert.equal(
     signStageWidthPercent({ zoom: 2, fitMode: "fit-width", pageAspectRatio: 0.75 }),
