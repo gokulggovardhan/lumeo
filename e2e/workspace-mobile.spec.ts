@@ -852,3 +852,123 @@ test("unified header and status bar preserve the Sign page and download the curr
   }));
   expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.viewportWidth + 1);
 });
+
+test("dirty draft navigation confirms with Stay default; clean navigation never prompts", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/pdf", { waitUntil: "domcontentloaded" });
+  const upload = page
+    .locator('input[type="file"][data-upload-client-ready="true"]')
+    .first();
+  await expect(upload).toBeAttached({ timeout: 30_000 });
+  await upload.setInputFiles(TWO_PAGE_PDF);
+  await expect(
+    page.getByRole("heading", { name: "Choose your next step.", exact: true }),
+  ).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: /^Pages/ }).click();
+  await expect(page).toHaveURL(/\/pdf\/organize$/);
+  await expect(page.locator("[data-workspace-lifecycle]")).toHaveAttribute(
+    "data-workspace-lifecycle",
+    "ready",
+    { timeout: 90_000 },
+  );
+
+  const dialog = page.getByRole("alertdialog");
+  // Clean draft: switching tools is immediate, no dialog.
+  await clickWorkspaceNav(page, "Edit");
+  await expect(page).toHaveURL(/\/pdf\/edit$/);
+  await expectConnectedEditor(page);
+  await expect(dialog).toHaveCount(0);
+  await clickWorkspaceNav(page, "Pages");
+  await expect(page).toHaveURL(/\/pdf\/organize$/);
+  await expect(page.locator("[data-workspace-lifecycle]")).toHaveAttribute(
+    "data-workspace-lifecycle",
+    "ready",
+    { timeout: 90_000 },
+  );
+  await expect(dialog).toHaveCount(0);
+
+  // Dirty draft: leaving must confirm, Stay keeps the draft in place.
+  await page.getByRole("button", { name: "Rotate right" }).first().click();
+  await expect.poll(() => nativeBeforeUnloadIsBlocked(page)).toBe(true);
+  await clickWorkspaceNav(page, "Edit");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("Leave without applying?");
+  await expect(
+    dialog.getByRole("button", { name: "Stay", exact: true }),
+  ).toBeFocused();
+  await dialog.getByRole("button", { name: "Stay", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(/\/pdf\/organize$/);
+  await expect.poll(() => nativeBeforeUnloadIsBlocked(page)).toBe(true);
+
+  // Escape also means Stay.
+  await clickWorkspaceNav(page, "Edit");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(/\/pdf\/organize$/);
+
+  // Discard navigates and clears the stale draft guard.
+  await clickWorkspaceNav(page, "Edit");
+  await expect(dialog).toBeVisible();
+  await dialog
+    .getByRole("button", { name: "Discard and continue", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/pdf\/edit$/);
+  await expectConnectedEditor(page);
+  await expect(dialog).toHaveCount(0);
+});
+
+test("Finish download surfaces sign honesty once per document, then downloads directly", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/pdf/sign", { waitUntil: "domcontentloaded" });
+  const upload = page
+    .locator('input[type="file"][data-upload-client-ready="true"]')
+    .first();
+  await expect(upload).toBeAttached({ timeout: 30_000 });
+  await upload.setInputFiles(TWO_PAGE_PDF);
+  const addInitials = page.getByRole("button", {
+    name: "+ Initials",
+    exact: true,
+  });
+  await expect(addInitials).toBeVisible({ timeout: 90_000 });
+  await addInitials.click();
+  const placed = page.locator(
+    '[role="button"][aria-label*="initials element"]',
+  );
+  await expect(placed).toHaveCount(1, { timeout: 30_000 });
+  page.once("dialog", (prompt) => void prompt.accept("GG"));
+  await placed.dblclick();
+  await page.getByRole("button", { name: "Sign PDF", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Download signed PDF", exact: true }),
+  ).toBeVisible({ timeout: 90_000 });
+
+  const continueSection = page.getByLabel("Continue with this PDF");
+  await continueSection
+    .getByRole("button", { name: "Finish", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/pdf\/finish$/);
+
+  const dialog = page.getByRole("alertdialog");
+  await page.getByRole("button", { name: "Download PDF", exact: true }).click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("Signature becomes part of the page");
+  await expect(dialog).toContainText(
+    "not a digital or cryptographic signature",
+  );
+  const firstDownload = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Download", exact: true }).click();
+  await firstDownload;
+  await expect(dialog).toHaveCount(0);
+
+  // Acknowledged once per document: the next download is direct.
+  const secondDownload = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download PDF", exact: true }).click();
+  await secondDownload;
+  await expect(dialog).toHaveCount(0);
+});
