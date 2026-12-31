@@ -69,3 +69,20 @@ export function getDocumentHealthSuggestions(
 
   return suggestions.sort((a, b) => a.priority - b.priority);
 }
+
+/**
+ * The suggestions actually shown to the user: at most one per target
+ * area, at most two total. Single-sourced so the mobile health strip
+ * and the desktop contextual panel can never disagree.
+ */
+export function visibleDocumentHealthSuggestions(
+  input: DocumentHealthInput,
+): DocumentHealthSuggestion[] {
+  return getDocumentHealthSuggestions(input)
+    .filter(
+      (suggestion, index, all) =>
+        all.findIndex((candidate) => candidate.area === suggestion.area) ===
+        index,
+    )
+    .slice(0, 2);
+}
