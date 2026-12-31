@@ -6,13 +6,13 @@ import { ToolMaintenanceNotice } from "@/components/pdf/ToolMaintenanceNotice";
 import { getToolBlockedState } from "@/lib/tools/tool-status";
 import { withSeoOverride } from "@/lib/public-site/seo";
 import { buildBreadcrumbSchema, buildSoftwareApplicationSchema } from "@/lib/public-site/schema";
-import { ToolSeoContent } from "@/components/pdf/ToolSeoContent";
+import { CompactToolModule } from "@/components/pdf/CompactToolModule";
 
 const softwareSchema = buildSoftwareApplicationSchema({
   name: "Lumeo PDF to Word",
   description: "Reconstruct PDF pages into an editable Word (DOCX) file locally in the browser.",
   path: "/pdf/pdf-to-word",
-  featureList: ["Editable text reconstruction", "Preserves page geometry and graphics", "Browser-only local processing"],
+  featureList: ["Editable text reconstruction", "Browser-only local processing"],
 });
 const breadcrumbSchema = buildBreadcrumbSchema([
   { name: "Home", path: "/" },
@@ -68,7 +68,7 @@ export default async function PdfToWordPage() {
 
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(softwareSchema) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }} />
-      <ToolSeoContent route="/pdf/pdf-to-word" />
+      <CompactToolModule route="/pdf/pdf-to-word" />
     </PublicCatalogPageShell>
   );
 }
