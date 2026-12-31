@@ -256,6 +256,23 @@ test("upload once can switch tools immediately and Finish exports the latest mat
   );
   await expect(identity).toHaveAttribute("data-workspace-revision-number", String(savedRevision));
   await expect(identity.locator("[data-workspace-document-pages]")).toHaveText("2 pages");
+  // Batch D1: Finish previews the current revision page (bounded,
+  // decorative image, page label as text) without blocking download.
+  const finishPreview = page.locator("[data-workspace-finish-preview]");
+  await expect(finishPreview).toBeVisible();
+  await expect(finishPreview).toHaveAttribute(
+    "data-workspace-finish-preview-status",
+    "ready",
+    { timeout: 30_000 },
+  );
+  await expect(finishPreview).toContainText(/Page [12] of 2/);
+  await expect
+    .poll(() =>
+      finishPreview
+        .locator("img")
+        .evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0),
+    )
+    .toBe(true);
   // Client-side tool navigation preserves the dirty Workspace and its guard.
   await expect.poll(() => nativeBeforeUnloadIsBlocked(page)).toBe(true);
 
@@ -265,11 +282,46 @@ test("upload once can switch tools immediately and Finish exports the latest mat
   await expect(page.getByText(/No portable Flow steps are available/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Download Flow template (JSON)" })).toHaveCount(0);
 
+  // Batch D1: the button enters a verifying busy state while the
+  // exact download bytes are re-parsed, before any click/download.
+  // A MutationObserver records it deterministically even though
+  // verification of this small PDF completes quickly.
+  await page.evaluate(() => {
+    const button = [...document.querySelectorAll("button")].find(
+      (candidate) => candidate.textContent?.trim() === "Download PDF",
+    );
+    const states: string[] = [];
+    (window as unknown as { __finishBusyStates: string[] }).__finishBusyStates =
+      states;
+    if (!button) return;
+    const record = () =>
+      states.push(
+        `${button.textContent?.trim()}|${button.disabled}|${button.getAttribute("aria-busy")}`,
+      );
+    record();
+    new MutationObserver(record).observe(button, {
+      attributes: true,
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+  });
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download PDF" }).click();
   const download = await downloadPromise;
   const outputPath = await download.path();
   expect(outputPath).not.toBeNull();
+  const busyStates = await page.evaluate(
+    () =>
+      (window as unknown as { __finishBusyStates: string[] })
+        .__finishBusyStates,
+  );
+  expect(
+    busyStates.some((state) => state.startsWith("Verifying…|true|true")),
+  ).toBe(true);
+  await expect(
+    page.getByText("Verified — download prepared. Your workspace stays open."),
+  ).toBeVisible();
 
   const output = await PDFDocument.load(await readFile(outputPath!));
   expect(output.getPageCount()).toBe(2);
