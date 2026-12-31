@@ -190,3 +190,55 @@ test("layout stacks header, health, status, children, mobile nav exactly once", 
   assert.deepEqual([...order].sort((a, b) => a - b), order);
   assert.doesNotMatch(layout, /WorkspaceDocumentIdentity|WorkspaceHistoryControls/);
 });
+
+test("mobile identity owns its row and legacy chrome never duplicates the unified header", () => {
+  const header = read("components/pdf/workspace/WorkspaceHeader.tsx");
+  // Long filename: identity is basis-full on phones, so the filename
+  // truncates in its own row instead of squeezing under PDF/metadata.
+  assert.match(header, /basis-full items-center gap-2 sm:flex-none sm:basis-56/);
+  assert.match(header, /data-workspace-document-filename[\s\S]*?truncate/);
+  // Draft history is served by the one header Undo/Redo.
+  assert.match(header, /draftHistory\?\.canUndo/);
+  assert.match(header, /draftHistory\.undo\(\)/);
+
+  const toolWorkspace = read(
+    "components/pdf/workspace/ToolWorkspace.tsx",
+  );
+  assert.match(toolWorkspace, /export function useUnifiedWorkspaceChrome/);
+  assert.match(
+    toolWorkspace,
+    /Boolean\(workspace\?\.document\) && isWorkspaceHeaderRoute\(pathname\)/,
+  );
+  assert.match(
+    toolWorkspace,
+    /if \(unifiedChrome && !preserveUnderUnifiedHeader\) return null;/,
+  );
+  assert.match(toolWorkspace, /if \(unifiedChrome\) return null;/);
+
+  for (const tool of [
+    "components/pdf/OrganizePdfTool.tsx",
+    "components/pdf/SignPdfTool.tsx",
+    "components/pdf/WatermarkTool.tsx",
+  ]) {
+    const source = read(tool);
+    assert.match(source, /WorkspaceDraftHistoryBinding/, tool);
+    assert.match(source, /useUnifiedWorkspaceChrome/, tool);
+    assert.match(source, /\{!unifiedChrome \? \(/, tool);
+    // Contextual actions stay; only duplicated identity/history hides.
+    assert.match(source, /Start new/, tool);
+  }
+  for (const tool of [
+    "components/pdf/PageNumbersTool.tsx",
+    "components/pdf/HeaderFooterTool.tsx",
+    "components/pdf/CompressPdfTool.tsx",
+  ]) {
+    assert.match(read(tool), /useUnifiedWorkspaceChrome/, tool);
+  }
+  // Merge/Split keep their own chrome untouched.
+  for (const tool of [
+    "components/pdf/MergePdfTool.tsx",
+    "components/pdf/SplitPdfTool.tsx",
+  ]) {
+    assert.doesNotMatch(read(tool), /useUnifiedWorkspaceChrome/, tool);
+  }
+});
