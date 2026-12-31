@@ -10,7 +10,22 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { WorkspaceArea, WorkspaceDocument } from "@/lib/pdf/workspace/model";
+import type {
+  WorkspaceArea,
+  WorkspaceDocument,
+  WorkspaceOperationScope,
+} from "@/lib/pdf/workspace/model";
+import {
+  assessWorkspaceGuard,
+  type WorkspaceCompatibilityReason,
+  type WorkspaceDraftState,
+  type WorkspaceGuardAction,
+  type WorkspaceGuardDecision,
+} from "@/lib/pdf/workspace/compatibility";
+import {
+  WorkspaceConfirmDialog,
+  type WorkspacePendingGuardView,
+} from "./WorkspaceConfirmDialog";
 import { useAnalytics } from "@/components/analytics/AnalyticsProvider";
 import {
   appendWorkspaceCheckpoint,
@@ -118,6 +133,23 @@ export type WorkspaceDraftHistory = {
   redo: () => void;
 };
 
+/** Keyed draft report from one area binding (Batch C2). */
+export type WorkspaceDraftReport = {
+  area: WorkspaceArea;
+  documentId: string;
+  state: WorkspaceDraftState;
+};
+
+export type WorkspacePendingGuard = WorkspacePendingGuardView & {
+  action: WorkspaceGuardAction;
+};
+
+export type WorkspaceGuardRequestOptions = {
+  canApplyDraft?: boolean;
+  draftHistoryAvailable?: boolean;
+  pendingScopes?: readonly WorkspaceOperationScope[];
+};
+
 type WorkspaceDocumentContextValue = {
   document: WorkspaceDocumentRuntime | null;
   continuationTarget: WorkspaceArea | null;
@@ -126,7 +158,15 @@ type WorkspaceDocumentContextValue = {
   registerDraftHistory: (history: WorkspaceDraftHistory | null) => void;
   documentHealth: WorkspaceDocumentHealthFacts;
   draftUnsavedChanges: boolean;
-  reportDraftUnsavedChanges: (dirty: boolean) => void;
+  draftState: WorkspaceDraftState;
+  reportDraftState: (report: WorkspaceDraftReport) => void;
+  clearDraftReport: (area: WorkspaceArea, documentId: string) => void;
+  pendingGuard: WorkspacePendingGuard | null;
+  requestWorkspaceAction: (
+    action: WorkspaceGuardAction,
+    onProceed?: () => void,
+    options?: WorkspaceGuardRequestOptions,
+  ) => WorkspaceGuardDecision;
   reportDocumentHealth: (
     facts: WorkspaceDocumentHealthFacts,
     documentId?: string,
@@ -305,7 +345,34 @@ export function WorkspaceDocumentProvider({
     useState<WorkspaceGlobalHistoryState>(EMPTY_GLOBAL_HISTORY);
   const [documentHealth, setDocumentHealth] =
     useState<WorkspaceDocumentHealthFacts>({});
-  const [draftUnsavedChanges, setDraftUnsavedChanges] = useState(false);
+  // Batch C2 guard state, all in-memory and keyed by document id:
+  // per-area draft reports, compatibility reasons acknowledged once per
+  // document, and at most one pending confirmation. Nothing persists.
+  const [draftReports, setDraftReports] = useState<
+    Partial<Record<WorkspaceArea, { documentId: string; state: WorkspaceDraftState }>>
+  >({});
+  const [acknowledged, setAcknowledged] = useState<{
+    documentId: string | null;
+    reasons: readonly WorkspaceCompatibilityReason[];
+  }>({ documentId: null, reasons: [] });
+  const [pendingGuard, setPendingGuard] = useState<{
+    action: WorkspaceGuardAction;
+    reasons: readonly WorkspaceCompatibilityReason[];
+    options: readonly ("stay" | "discard-draft" | "apply-draft" | "proceed")[];
+    onProceed: () => void;
+  } | null>(null);
+  const currentDocumentId = document?.session.state.document.id ?? null;
+  const activeDraftReport = document
+    ? draftReports[document.session.state.activeArea]
+    : undefined;
+  const draftState: WorkspaceDraftState =
+    activeDraftReport && activeDraftReport.documentId === currentDocumentId
+      ? activeDraftReport.state
+      : "clean";
+  const draftUnsavedChanges = Object.values(draftReports).some(
+    (report) =>
+      report && report.documentId === currentDocumentId && report.state !== "clean",
+  );
   const [draftHistory, setDraftHistory] =
     useState<WorkspaceDraftHistory | null>(null);
   const registerDraftHistory = useCallback(
@@ -316,8 +383,44 @@ export function WorkspaceDocumentProvider({
     },
     [],
   );
-  const reportDraftUnsavedChanges = useCallback((dirty: boolean) => {
-    setDraftUnsavedChanges(dirty);
+  const reportDraftState = useCallback((report: WorkspaceDraftReport) => {
+    // Ignore reports for a stale document: an unmounting or replaced
+    // binding must never overwrite the current document's draft truth.
+    const current = documentRef.current;
+    if (current && report.documentId !== current.session.state.document.id) {
+      return;
+    }
+    setDraftReports((previous) => {
+      const existing = previous[report.area];
+      if (
+        existing &&
+        existing.documentId === report.documentId &&
+        existing.state === report.state
+      ) {
+        return previous;
+      }
+      return {
+        ...previous,
+        [report.area]: { documentId: report.documentId, state: report.state },
+      };
+    });
+  }, []);
+  const clearDraftReport = useCallback(
+    (area: WorkspaceArea, documentId: string) => {
+      // Own-area cleanup only: never clear another area's report.
+      setDraftReports((previous) => {
+        if (previous[area]?.documentId !== documentId) return previous;
+        const next = { ...previous };
+        delete next[area];
+        return next;
+      });
+    },
+    [],
+  );
+  const resetGuardState = useCallback(() => {
+    setDraftReports({});
+    setAcknowledged({ documentId: null, reasons: [] });
+    setPendingGuard(null);
   }, []);
   // View context is stored with the document identity + page topology
   // it belongs to and derived during render: a new document resets it,
@@ -404,7 +507,7 @@ export function WorkspaceDocumentProvider({
     (input: StartWorkspaceDocumentInput) => {
       const id = createId("workspace");
       syncHistory(null);
-      setDraftUnsavedChanges(false);
+      resetGuardState();
       documentHealthDocumentIdRef.current = null;
       setDocumentHealth({});
       setContinuationTargetSafely(null);
@@ -419,7 +522,7 @@ export function WorkspaceDocumentProvider({
         }),
       )!;
     },
-    [commit, setContinuationTargetSafely, syncHistory],
+    [commit, resetGuardState, setContinuationTargetSafely, syncHistory],
   );
 
   const adoptDocument = useCallback(
@@ -453,11 +556,12 @@ export function WorkspaceDocumentProvider({
         documentHealthDocumentIdRef.current = input.document.id;
         setDocumentHealth({});
       }
+      resetGuardState();
       syncHistory(createWorkspaceRevisionHistory(next));
       setContinuationTargetSafely(null);
       return commit(next)!;
     },
-    [commit, setContinuationTargetSafely, syncHistory],
+    [commit, resetGuardState, setContinuationTargetSafely, syncHistory],
   );
 
   const syncRevision = useCallback(
@@ -649,6 +753,15 @@ export function WorkspaceDocumentProvider({
     (target: WorkspaceArea) => {
       const current = documentRef.current;
       if (!current) return null;
+      // Leaving an area destroys its draft (the guard has already
+      // confirmed when it was dirty/unknown): reset that area's report
+      // so a stale flag cannot keep Download disabled or beforeunload
+      // armed in the destination area.
+      clearDraftReport(
+        current.session.state.activeArea,
+        current.session.state.document.id,
+      );
+      setPendingGuard(null);
       const next = updateWorkspaceRuntimeSession(
         current,
         setWorkspaceArea(current.session, target),
@@ -661,7 +774,7 @@ export function WorkspaceDocumentProvider({
       setContinuationTargetSafely(target);
       return next;
     },
-    [commit, setContinuationTargetSafely, syncHistory],
+    [clearDraftReport, commit, setContinuationTargetSafely, syncHistory],
   );
 
   const undoWorkspace = useCallback(() => {
@@ -669,6 +782,7 @@ export function WorkspaceDocumentProvider({
     if (!history || !canUndoWorkspaceCheckpoint(history)) return null;
     const nextHistory = undoWorkspaceCheckpoint(history);
     const restored = currentWorkspaceCheckpoint(nextHistory);
+    setDraftReports({});
     syncHistory(nextHistory);
     commit(restored);
     setContinuationTargetSafely(restored.session.state.activeArea);
@@ -680,6 +794,7 @@ export function WorkspaceDocumentProvider({
     if (!history || !canRedoWorkspaceCheckpoint(history)) return null;
     const nextHistory = redoWorkspaceCheckpoint(history);
     const restored = currentWorkspaceCheckpoint(nextHistory);
+    setDraftReports({});
     syncHistory(nextHistory);
     commit(restored);
     setContinuationTargetSafely(restored.session.state.activeArea);
@@ -699,12 +814,138 @@ export function WorkspaceDocumentProvider({
   const clearDocument = useCallback(() => {
     setContinuationTargetSafely(null);
     syncHistory(null);
-    setDraftUnsavedChanges(false);
+    resetGuardState();
     setDraftHistory(null);
     documentHealthDocumentIdRef.current = null;
     setDocumentHealth({});
     commit(null);
-  }, [commit, setContinuationTargetSafely, syncHistory]);
+  }, [commit, resetGuardState, setContinuationTargetSafely, syncHistory]);
+
+  /**
+   * Single guard choke point (Batch C2): header/mobile/Finish/download/
+   * history/clear/compress-apply all assess through the pure C1 model.
+   * Allow runs onProceed immediately; confirm stores one pending guard
+   * for the shared dialog; block (export in progress) runs nothing.
+   * Internal navigation assessed here never triggers beforeunload, so
+   * there is no double prompt.
+   */
+  const requestWorkspaceAction = useCallback(
+    (
+      action: WorkspaceGuardAction,
+      onProceed?: () => void,
+      options?: WorkspaceGuardRequestOptions,
+    ): WorkspaceGuardDecision => {
+      const current = documentRef.current;
+      const fromArea =
+        action.kind === "navigate"
+          ? action.fromArea
+          : current?.session.state.activeArea;
+      const report = fromArea ? draftReports[fromArea] : undefined;
+      const assessedDraftState: WorkspaceDraftState =
+        report && current && report.documentId === current.session.state.document.id
+          ? report.state
+          : "clean";
+      const committed = current
+        ? current.session.history.operations.slice(
+            0,
+            current.session.history.cursor,
+          )
+        : [];
+      // Net element signals from committed operations only: an inserted
+      // whiteout/signature that was later deleted no longer counts, and
+      // true redaction (page operation "redact") never counts as
+      // whiteout. Element type only — no content ever enters parameters.
+      let whiteoutCount = 0;
+      let signatureCount = 0;
+      let hasCropBox = false;
+      for (const operation of committed) {
+        const elementType = operation.parameters.elementType;
+        if (elementType === "whiteout") {
+          if (operation.type === "insert-element") whiteoutCount += 1;
+          if (operation.type === "delete-element") whiteoutCount -= 1;
+        }
+        if (
+          operation.area === "sign" &&
+          (elementType === "signature" || elementType === "initials")
+        ) {
+          if (operation.type === "insert") signatureCount += 1;
+          if (operation.type === "delete") signatureCount -= 1;
+        }
+        if (operation.type.includes("crop")) hasCropBox = true;
+      }
+      const decision = assessWorkspaceGuard({
+        action,
+        draftState: assessedDraftState,
+        sessionUnsavedChanges:
+          current?.session.state.hasUnsavedChanges ?? false,
+        lifecycle: current?.session.state.lifecycle ?? "empty",
+        operationTypes: committed.map((operation) => operation.type),
+        pendingScopes: options?.pendingScopes,
+        signals: {
+          hasWhiteout: whiteoutCount > 0,
+          hasCropBox,
+          hasSignature: signatureCount > 0,
+        },
+        acknowledgedReasons:
+          current && acknowledged.documentId === current.session.state.document.id
+            ? acknowledged.reasons
+            : [],
+        canApplyDraft: options?.canApplyDraft,
+        draftHistoryAvailable: options?.draftHistoryAvailable,
+      });
+      if (decision.kind === "allow") {
+        onProceed?.();
+      } else if (decision.kind === "confirm") {
+        setPendingGuard({
+          action,
+          reasons: decision.reasons,
+          options: decision.options,
+          onProceed: onProceed ?? (() => {}),
+        });
+      }
+      return decision;
+    },
+    [acknowledged, draftReports],
+  );
+
+  const resolvePendingGuard = useCallback(
+    (proceed: boolean) => {
+      if (!pendingGuard) return;
+      const pending = pendingGuard;
+      setPendingGuard(null);
+      if (!proceed) return;
+      const current = documentRef.current;
+      if (current) {
+        // Compatibility reasons acknowledge once per document (the model
+        // never suppresses draft/clear warnings, acknowledged or not).
+        setAcknowledged((previous) => ({
+          documentId: current.session.state.document.id,
+          reasons: Array.from(
+            new Set([
+              ...(previous.documentId === current.session.state.document.id
+                ? previous.reasons
+                : []),
+              ...pending.reasons,
+            ]),
+          ),
+        }));
+      }
+      if (pending.action.kind === "navigate" && current) {
+        clearDraftReport(
+          pending.action.fromArea,
+          current.session.state.document.id,
+        );
+      }
+      if (
+        pending.action.kind === "history" ||
+        pending.action.kind === "clear-document"
+      ) {
+        setDraftReports({});
+      }
+      pending.onProceed();
+    },
+    [clearDraftReport, pendingGuard],
+  );
 
   const value = useMemo<WorkspaceDocumentContextValue>(
     () => ({
@@ -715,7 +956,17 @@ export function WorkspaceDocumentProvider({
       registerDraftHistory,
       documentHealth,
       draftUnsavedChanges,
-      reportDraftUnsavedChanges,
+      draftState,
+      reportDraftState,
+      clearDraftReport,
+      pendingGuard: pendingGuard
+        ? {
+            action: pendingGuard.action,
+            reasons: pendingGuard.reasons,
+            options: pendingGuard.options,
+          }
+        : null,
+      requestWorkspaceAction,
       reportDocumentHealth,
       undoWorkspace,
       redoWorkspace,
@@ -736,13 +987,17 @@ export function WorkspaceDocumentProvider({
       continueCurrent,
       document,
       documentHealth,
+      clearDraftReport,
       draftHistory,
+      draftState,
       draftUnsavedChanges,
       fileForCurrentRevision,
       globalHistory,
+      pendingGuard,
       registerDraftHistory,
       redoWorkspace,
-      reportDraftUnsavedChanges,
+      reportDraftState,
+      requestWorkspaceAction,
       reportDocumentHealth,
       publishRevision,
       replaceSession,
@@ -759,6 +1014,11 @@ export function WorkspaceDocumentProvider({
     <WorkspaceDocumentContext.Provider value={value}>
       <WorkspaceViewContextState.Provider value={viewContextValue}>
         {children}
+        <WorkspaceConfirmDialog
+          pending={pendingGuard}
+          onStay={() => resolvePendingGuard(false)}
+          onProceed={() => resolvePendingGuard(true)}
+        />
       </WorkspaceViewContextState.Provider>
     </WorkspaceDocumentContext.Provider>
   );
