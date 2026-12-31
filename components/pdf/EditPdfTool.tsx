@@ -668,7 +668,11 @@ export default function EditPdfTool({ initialFile = null }: { initialFile?: File
   // state change it mirrors). `pdfMeta` only ever changes on upload/reset,
   // never on a text edit.
   const [pdfMeta, setPdfMeta] = useState<{ file: File; pageCount: number } | null>(null);
-  const [pageIndex, setPageIndex] = useState(0);
+  // Local fallback page only: the effective pageIndex is derived
+  // below from the shared workspace view context (see pdf useMemo),
+  // so arriving in Edit on page 3 shows page 3, matching the status
+  // bar (verifier defect: canvas page 1, status Page 3).
+  const [localPageIndex, setLocalPageIndex] = useState(0);
   const [pageImageUrl, setPageImageUrl] = useState("");
   const [pageDisplaySize, setPageDisplaySize] = useState<{ width: number; height: number } | null>(null);
   // The current page's real size in PDF points (from pdfjs's scale-1
@@ -794,6 +798,49 @@ export default function EditPdfTool({ initialFile = null }: { initialFile?: File
   const pdf = useMemo<LoadedPdf | null>(
     () => (pdfMeta ? { file: pdfMeta.file, pageCount: pdfMeta.pageCount, bytes: historyState.pdfBytes } : null),
     [pdfMeta, historyState.pdfBytes],
+  );
+  // Shared current page (Batch A): derived during render, no
+  // setState-in-effect sync. When the view-context page exists in
+  // this document it wins (status-bar/rail/Sign moves and Edit
+  // arrival all agree); the local fallback covers standalone Edit
+  // before binding and a draft page operation that removed the
+  // context page locally. Edit's own pager/search/keyboard moves
+  // write back to the context. setPageIndex is stable (refs, like
+  // setZoom) because keyboard/addFile closures depend on that.
+  const editPageIds = historyState.workspaceDocument.pages
+    .filter((page) => !page.deleted)
+    .map((page) => page.id);
+  const contextPageIndex = viewContext.currentPageId
+    ? editPageIds.indexOf(viewContext.currentPageId)
+    : -1;
+  const maxPageIndex = Math.max(0, (pdfMeta?.pageCount ?? 1) - 1);
+  const pageIndex = Math.min(
+    maxPageIndex,
+    Math.max(0, contextPageIndex >= 0 ? contextPageIndex : localPageIndex),
+  );
+  const pageIndexRef = useRef(pageIndex);
+  const editPageIdsRef = useRef(editPageIds);
+  const maxPageIndexRef = useRef(maxPageIndex);
+  useEffect(() => {
+    pageIndexRef.current = pageIndex;
+    editPageIdsRef.current = editPageIds;
+    maxPageIndexRef.current = maxPageIndex;
+  }, [pageIndex, editPageIds, maxPageIndex]);
+  const setPageIndex = useCallback(
+    (updater: number | ((current: number) => number)) => {
+      const requested =
+        typeof updater === "function"
+          ? updater(pageIndexRef.current)
+          : updater;
+      const next = Math.min(
+        maxPageIndexRef.current,
+        Math.max(0, requested),
+      );
+      setLocalPageIndex(next);
+      const pageId = editPageIdsRef.current[next];
+      if (pageId) updateViewContext({ currentPageId: pageId });
+    },
+    [updateViewContext],
   );
   const workspaceProjection = useMemo(() => {
     if (!pdfMeta) return null;
@@ -3459,7 +3506,7 @@ export default function EditPdfTool({ initialFile = null }: { initialFile?: File
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [redo, undo, selectedId, setElements, pdfMeta]);
+  }, [redo, undo, selectedId, setElements, pdfMeta, setPageIndex, setZoom]);
 
   // Phase 11: "click existing text, caret appears, user types immediately."
   // Focuses (and selects the full contents of) the inline on-page edit
@@ -3603,6 +3650,7 @@ export default function EditPdfTool({ initialFile = null }: { initialFile?: File
     invalidatePublishedExport,
     resetHistory,
     resetLocalCustomFonts,
+    setPageIndex,
   ]);
 
   // A PDF chosen in the lightweight entry is consumed exactly once after
@@ -5941,7 +5989,12 @@ export default function EditPdfTool({ initialFile = null }: { initialFile?: File
           workspaceDocument: nextWorkspaceDocument,
         };
       });
-      setPageIndex((current) => remapPageIndex(current, pageMap, pageCount));
+      // Local fallback only, never the view context: editPageIds here
+      // is still the pre-operation topology, so writing
+      // ids[remappedIndex] would point the context at a different
+      // page. A surviving context page keeps its identity and its
+      // index shifts naturally; a removed one falls back to this.
+      setLocalPageIndex(remapPageIndex(pageIndex, pageMap, pageCount));
       setSelectedPages(new Set());
       setSelectedId(null);
       selectTextRun(null);
