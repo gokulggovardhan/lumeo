@@ -1,13 +1,29 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import {
   continuationRouteForArea,
   type ContinuationArea,
 } from "@/lib/pdf/workspace/continuation";
 import type { WorkspaceArea } from "@/lib/pdf/workspace/model";
+import { isWorkspacePanelRoute } from "@/lib/pdf/workspace/presentation";
 import { useWorkspaceDocument } from "./WorkspaceDocumentProvider";
+import { WorkspaceSheet } from "./WorkspaceSheet";
+
+// Batch B: the contextual document panel joins the More sheet as a
+// section of the one mobile sheet. Lazy client chunk (ssr:false,
+// loaded only when the sheet first opens) so the panel code never
+// enters the Merge/Split, standalone or desktop route bundles and
+// adds no SSR weight.
+const WorkspaceContextPanelSheetSection = dynamic(
+  () =>
+    import("./WorkspaceContextPanel").then(
+      (module) => module.WorkspaceContextPanelSheetSection,
+    ),
+  { ssr: false },
+);
 
 const MOBILE_NAV_MEDIA = "(max-width: 1023px)";
 const MOBILE_NAV_OFFSET = "4.5rem";
@@ -23,10 +39,13 @@ function isMoreArea(area: WorkspaceArea): boolean {
 export function WorkspaceMobileNav() {
   const router = useRouter();
   const pathname = usePathname();
-  const wrapperRef = useRef<HTMLElement | null>(null);
   const moreButtonRef = useRef<HTMLButtonElement | null>(null);
   const [openPath, setOpenPath] = useState<string | null>(null);
-  const moreOpen = openPath === pathname;
+  const [desktop, setDesktop] = useState(false);
+  // The sheet exists only below lg: deriving openness from the
+  // viewport means crossing to desktop unmounts it (releasing the
+  // scroll lock and focus trap) instead of hiding a live modal.
+  const moreOpen = openPath === pathname && !desktop;
   const {
     document: workspaceDocument,
     continueCurrent,
@@ -56,31 +75,18 @@ export function WorkspaceMobileNav() {
   }, [workspaceDocument]);
 
   useEffect(() => {
-    if (!moreOpen) return;
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      setOpenPath(null);
-      moreButtonRef.current?.focus();
-    }
-
-    function handlePointerDown(event: PointerEvent) {
-      const target = event.target;
-      if (
-        target instanceof Node &&
-        !wrapperRef.current?.contains(target)
-      ) {
-        setOpenPath(null);
-      }
-    }
-
-    window.addEventListener("keydown", handleKeyDown);
-    window.document.addEventListener("pointerdown", handlePointerDown, true);
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      window.document.removeEventListener("pointerdown", handlePointerDown, true);
+    if (typeof window === "undefined") return;
+    const media = window.matchMedia("(min-width: 1024px)");
+    const update = () => {
+      setDesktop(media.matches);
+      // Clear the open state too, so returning to a phone width
+      // does not resurrect a sheet the user never reopened.
+      if (media.matches) setOpenPath(null);
     };
-  }, [moreOpen]);
+    update();
+    media.addEventListener?.("change", update);
+    return () => media.removeEventListener?.("change", update);
+  }, []);
 
   if (!workspaceDocument) return null;
 
@@ -121,19 +127,15 @@ export function WorkspaceMobileNav() {
   ];
 
   return (
-    <nav
-      ref={wrapperRef}
-      aria-label="PDF Workspace mobile navigation"
-      data-workspace-mobile-nav
-      className="fixed inset-x-0 bottom-0 z-50 border-t border-[var(--border-default)] bg-[var(--surface-overlay)] px-2 pt-2 shadow-[var(--v2-elevation-4)] backdrop-blur-xl lg:hidden"
-      style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
-    >
-      {moreOpen ? (
-        <div
-          id="workspace-mobile-more"
-          className="aura-menu-reveal absolute bottom-[calc(100%+0.5rem)] left-1/2 grid w-[min(calc(100vw-1rem),22rem)] -translate-x-1/2 gap-1 rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-overlay)] p-2 shadow-[var(--v2-elevation-4)]"
-        >
-          {moreItems.map((item) => {
+    <>
+      <nav
+        aria-label="PDF Workspace mobile navigation"
+        data-workspace-mobile-nav
+        className="fixed inset-x-0 bottom-0 z-50 border-t border-[var(--border-default)] bg-[var(--surface-overlay)] px-2 pt-2 shadow-[var(--v2-elevation-4)] backdrop-blur-xl lg:hidden"
+        style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
+      >
+        <div className="mx-auto grid max-w-[30rem] grid-cols-4 gap-1">
+          {directItems.map((item) => {
             const active = activeArea === item.area;
             return (
               <button
@@ -141,79 +143,98 @@ export function WorkspaceMobileNav() {
                 type="button"
                 aria-current={active ? "page" : undefined}
                 onClick={() => moveTo(item.area)}
-                className="lumeo-focus-ring flex min-h-12 w-full items-center justify-between gap-3 rounded-[var(--radius-lg)] px-3 py-2 text-left transition hover:bg-[var(--surface-selected)]"
+                className={
+                  "lumeo-focus-ring min-h-12 rounded-[var(--radius-lg)] px-2 text-xs font-extrabold transition " +
+                  (active
+                    ? "bg-[var(--action-primary-active)] text-[var(--text-primary)]"
+                    : "text-[var(--text-muted)] hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)]")
+                }
               >
-                <span>
-                  <span className="block text-sm font-extrabold text-[var(--text-primary)]">
-                    {item.label}
-                  </span>
-                  <span className="mt-0.5 block text-[11px] text-[var(--text-muted)]">
-                    {item.detail}
-                  </span>
-                </span>
-                {active ? (
-                  <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--text-accent)]">
-                    Current
-                  </span>
-                ) : null}
+                {item.label}
               </button>
             );
           })}
+
+          <button
+            ref={moreButtonRef}
+            type="button"
+            aria-haspopup="dialog"
+            aria-expanded={moreOpen}
+            aria-controls="workspace-mobile-more"
+            aria-current={isMoreArea(activeArea) ? "page" : undefined}
+            onClick={() => setOpenPath(moreOpen ? null : pathname)}
+            className={
+              "lumeo-focus-ring min-h-12 rounded-[var(--radius-lg)] px-2 text-xs font-extrabold transition " +
+              (isMoreArea(activeArea)
+                ? "bg-[var(--action-primary-active)] text-[var(--text-primary)]"
+                : "text-[var(--text-muted)] hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)]")
+            }
+          >
+            More
+          </button>
+
+          <button
+            type="button"
+            aria-current={activeArea === "export" ? "page" : undefined}
+            onClick={() => moveTo("export")}
+            className={
+              "lumeo-focus-ring min-h-12 rounded-[var(--radius-lg)] px-2 text-xs font-black transition " +
+              (activeArea === "export"
+                ? "bg-[var(--action-primary-active)] text-[var(--text-primary)]"
+                : "bg-[var(--surface-success)] text-[var(--text-success)] hover:bg-[var(--surface-selected)]")
+            }
+          >
+            Finish
+          </button>
         </div>
+      </nav>
+
+      {moreOpen ? (
+        <WorkspaceSheet
+          id="workspace-mobile-more"
+          title="More tools"
+          closeLabel="Close more tools"
+          onClose={() => setOpenPath(null)}
+          returnFocusRef={moreButtonRef}
+        >
+          <section aria-label="More workspace tools">
+            <div className="grid gap-1">
+              {moreItems.map((item) => {
+                const active = activeArea === item.area;
+                return (
+                  <button
+                    key={item.area}
+                    type="button"
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => moveTo(item.area)}
+                    className="lumeo-focus-ring flex min-h-12 w-full items-center justify-between gap-3 rounded-[var(--radius-lg)] px-3 py-2 text-left transition hover:bg-[var(--surface-selected)]"
+                  >
+                    <span>
+                      <span className="block text-sm font-extrabold text-[var(--text-primary)]">
+                        {item.label}
+                      </span>
+                      <span className="mt-0.5 block text-[11px] text-[var(--text-muted)]">
+                        {item.detail}
+                      </span>
+                    </span>
+                    {active ? (
+                      <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--text-accent)]">
+                        Current
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {isWorkspacePanelRoute(pathname) ? (
+            <WorkspaceContextPanelSheetSection
+              onNavigate={() => setOpenPath(null)}
+            />
+          ) : null}
+        </WorkspaceSheet>
       ) : null}
-
-      <div className="mx-auto grid max-w-[30rem] grid-cols-4 gap-1">
-        {directItems.map((item) => {
-          const active = activeArea === item.area;
-          return (
-            <button
-              key={item.area}
-              type="button"
-              aria-current={active ? "page" : undefined}
-              onClick={() => moveTo(item.area)}
-              className={
-                "lumeo-focus-ring min-h-12 rounded-[var(--radius-lg)] px-2 text-xs font-extrabold transition " +
-                (active
-                  ? "bg-[var(--action-primary-active)] text-[var(--text-primary)]"
-                  : "text-[var(--text-muted)] hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)]")
-              }
-            >
-              {item.label}
-            </button>
-          );
-        })}
-
-        <button
-          ref={moreButtonRef}
-          type="button"
-          aria-expanded={moreOpen}
-          aria-controls="workspace-mobile-more"
-          aria-current={isMoreArea(activeArea) ? "page" : undefined}
-          onClick={() => setOpenPath(moreOpen ? null : pathname)}
-          className={
-            "lumeo-focus-ring min-h-12 rounded-[var(--radius-lg)] px-2 text-xs font-extrabold transition " +
-            (isMoreArea(activeArea)
-              ? "bg-[var(--action-primary-active)] text-[var(--text-primary)]"
-              : "text-[var(--text-muted)] hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)]")
-          }
-        >
-          More
-        </button>
-
-        <button
-          type="button"
-          aria-current={activeArea === "export" ? "page" : undefined}
-          onClick={() => moveTo("export")}
-          className={
-            "lumeo-focus-ring min-h-12 rounded-[var(--radius-lg)] px-2 text-xs font-black transition " +
-            (activeArea === "export"
-              ? "bg-[var(--action-primary-active)] text-[var(--text-primary)]"
-              : "bg-[var(--surface-success)] text-[var(--text-success)] hover:bg-[var(--surface-selected)]")
-          }
-        >
-          Finish
-        </button>
-      </div>
-    </nav>
+    </>
   );
 }

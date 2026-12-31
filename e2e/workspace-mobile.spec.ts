@@ -341,6 +341,115 @@ test("connected PDF Workspace keeps dedicated mobile navigation usable across ta
     .toBe("");
 });
 
+test("Batch B More opens one modal bottom sheet with tools and document panel", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openConnectedWorkspace(page);
+
+  const nav = page.locator("[data-workspace-mobile-nav]");
+  const moreButton = nav.getByRole("button", { name: "More", exact: true });
+  await expect(moreButton).toHaveAttribute("aria-haspopup", "dialog");
+  await expect(moreButton).toHaveAttribute("aria-expanded", "false");
+
+  await clickWorkspaceNav(page, "More");
+
+  // Exactly one sheet, modal and labelled; More tools and the
+  // contextual document panel are sections of it, not two patterns.
+  const sheet = page.getByRole("dialog", { name: "More tools" });
+  await expect(sheet).toBeVisible();
+  await expect(sheet).toHaveAttribute("aria-modal", "true");
+  await expect(page.locator("[data-workspace-sheet]")).toHaveCount(1);
+  await expect(moreButton).toHaveAttribute("aria-expanded", "true");
+  for (const label of ["Sign", "Add", "Compress"]) {
+    await expect(
+      sheet.getByRole("button", { name: new RegExp("^" + label) }),
+    ).toBeVisible();
+  }
+  const panelSection = sheet.locator(
+    "[data-workspace-context-panel-sheet]",
+  );
+  await expect(panelSection).toBeVisible({ timeout: 30_000 });
+  await expect(panelSection).toHaveCount(1);
+  await expect(
+    panelSection.locator("[data-workspace-panel-filename]"),
+  ).not.toBeEmpty();
+  await expect(
+    panelSection.getByRole("button", { name: "Review & finish" }),
+  ).toBeVisible();
+
+  // Sheet fits the phone viewport and locks body scroll while open.
+  // Poll: the enter transition settles the sheet onto the bottom edge.
+  await expect
+    .poll(async () => {
+      const box = await sheet.boundingBox();
+      return box ? box.y + box.height : Number.POSITIVE_INFINITY;
+    })
+    .toBeLessThanOrEqual(845);
+  const sheetBox = await sheet.boundingBox();
+  expect(sheetBox).not.toBeNull();
+  expect(sheetBox!.x).toBeGreaterThanOrEqual(0);
+  expect(sheetBox!.x + sheetBox!.width).toBeLessThanOrEqual(391);
+  await expect
+    .poll(() => page.evaluate(() => document.body.style.overflow))
+    .toBe("hidden");
+
+  // Focus starts on the close button and Tab is trapped in the sheet:
+  // Shift+Tab wraps to the last control, Tab wraps back to Close.
+  const closeButton = sheet.getByRole("button", {
+    name: "Close more tools",
+  });
+  await expect(closeButton).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(
+    panelSection.getByRole("button", { name: "Review & finish" }),
+  ).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(closeButton).toBeFocused();
+
+  // Esc closes, restores scroll and returns focus to More.
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-workspace-sheet]")).toHaveCount(0);
+  await expect(moreButton).toHaveAttribute("aria-expanded", "false");
+  await expect(moreButton).toBeFocused();
+  await expect
+    .poll(() => page.evaluate(() => document.body.style.overflow))
+    .toBe("");
+
+  // Backdrop tap closes with the same focus return.
+  await clickWorkspaceNav(page, "More");
+  await expect(sheet).toBeVisible();
+  await page.mouse.click(20, 20);
+  await expect(page.locator("[data-workspace-sheet]")).toHaveCount(0);
+  await expect(moreButton).toBeFocused();
+
+  // Crossing to desktop closes the sheet instead of leaving a hidden
+  // modal holding the scroll lock.
+  await clickWorkspaceNav(page, "More");
+  await expect(sheet).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.locator("[data-workspace-sheet]")).toHaveCount(0);
+  await expect(nav).toBeHidden();
+  await expect
+    .poll(() => page.evaluate(() => document.body.style.overflow))
+    .toBe("");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(nav).toBeVisible();
+
+  // Navigating from the sheet closes it and keeps the four-item nav.
+  await clickWorkspaceNav(page, "More");
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("button", { name: /^Sign/ }).click();
+  await expect(page).toHaveURL(/\/pdf\/sign$/);
+  await expect(page.locator("[data-workspace-sheet]")).toHaveCount(0);
+  for (const label of ["Edit", "Pages", "More", "Finish"]) {
+    await expect(
+      nav.getByRole("button", { name: label, exact: true }),
+    ).toBeVisible();
+  }
+  await expect(moreButton).toHaveAttribute("aria-current", "page");
+});
+
 test("Phase 13 creator reviews completed local compression and downloads only portable JSON", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/pdf/compress", { waitUntil: "domcontentloaded" });
