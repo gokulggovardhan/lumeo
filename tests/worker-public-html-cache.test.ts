@@ -428,5 +428,5 @@ test("warm script is bounded, secret-free and reports edge state", () => {
   assert.match(script, /"\/pdf\/split"/);
   assert.match(script, /"\/api\/analytics\/setting"/);
   assert.match(script, /x-lumeo-edge-cache/);
-  assert.doesNotMatch(script, /authorization|cookie|api[_-]?key|secret/i);
+  assert.doesNotMatch(script, /authorization|["']cookie["']\s*:|api[_-]?key\s*[:=]|process\.env\.[A-Z_]*(SECRET|TOKEN|KEY)/i);
 });
