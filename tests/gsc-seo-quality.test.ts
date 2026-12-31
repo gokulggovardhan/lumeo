@@ -22,14 +22,31 @@ const toolPages = [
   ["app/pdf/html-to-pdf/page.tsx", "/pdf/html-to-pdf"],
 ] as const;
 
+// Compact essential module pilot (2026-12-31): these 3 non-protected
+// routes render CompactToolModule instead of the long SEO block. The
+// other 14 tool pages, including Merge and Split, are unchanged.
+const compactPilotRoutes = new Set([
+  "/pdf/pdf-to-word",
+  "/pdf/crop",
+  "/heic-to-jpeg",
+]);
+
 test("GSC-confirmed thin public tool pages include useful visible guidance", () => {
   for (const [path, route] of toolPages) {
     const source = readFileSync(path, "utf8");
-    assert.match(source, /ToolSeoContent/);
-    assert.ok(
-      source.includes(`<ToolSeoContent route="${route}" />`),
-      `${route} must render its route-specific SEO content`,
-    );
+    if (compactPilotRoutes.has(route)) {
+      assert.ok(
+        source.includes(`<CompactToolModule route="${route}" />`),
+        `${route} must render its compact essential module`,
+      );
+      assert.doesNotMatch(source, /ToolSeoContent/);
+    } else {
+      assert.match(source, /ToolSeoContent/);
+      assert.ok(
+        source.includes(`<ToolSeoContent route="${route}" />`),
+        `${route} must render its route-specific SEO content`,
+      );
+    }
   }
 });
 
