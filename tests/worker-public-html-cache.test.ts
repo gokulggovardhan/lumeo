@@ -430,3 +430,51 @@ test("warm script is bounded, secret-free and reports edge state", () => {
   assert.match(script, /x-lumeo-edge-cache/);
   assert.doesNotMatch(script, /authorization|["']cookie["']\s*:|api[_-]?key\s*[:=]|process\.env\.[A-Z_]*(SECRET|TOKEN|KEY)/i);
 });
+
+test("production health warms the edge cache only post-deploy on main push", () => {
+  // Error 1102 Batch 2 guard: warming must stay after the exact-SHA
+  // deployment wait and freshness verification (build-SHA cache keys
+  // mean warming earlier would store the previous build's copies),
+  // bounded to 2 passes, main-push only, and failing on any non-200.
+  const workflow = readFileSync(
+    ".github/workflows/production-health.yml",
+    "utf8",
+  );
+  const deploymentWait = workflow.indexOf(
+    "- name: Verify deployed revision and Admin boundary",
+  );
+  const freshness = workflow.indexOf(
+    "- name: Verify production document freshness",
+  );
+  const warm = workflow.indexOf("- name: Warm public edge cache");
+  const seo = workflow.indexOf("- name: Verify crawler SEO readiness");
+  assert.ok(deploymentWait >= 0, "deployment wait step must exist");
+  assert.ok(freshness > deploymentWait, "freshness after deployment wait");
+  assert.ok(warm > freshness, "warm step must run after freshness");
+  assert.ok(seo > warm, "warm step must run before crawler SEO checks");
+  assert.equal(
+    workflow.split("scripts/warm-public-cache.mjs").length - 1,
+    1,
+    "exactly one warm step",
+  );
+  const warmStep = workflow.slice(warm, seo);
+  assert.match(
+    warmStep,
+    /if: github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'/,
+  );
+  assert.match(warmStep, /WARM_PASSES: "2"/);
+  assert.match(warmStep, /run: node scripts\/warm-public-cache\.mjs/);
+  assert.match(warmStep, /timeout-minutes: 5/);
+  // No masking: a failed warm (e.g. transient 1102) fails the job,
+  // and there is no retry loop to hide it behind.
+  assert.doesNotMatch(warmStep, /continue-on-error/);
+  assert.doesNotMatch(warmStep, /retry/i);
+  // The workflow itself is push/schedule/manual only; if a pull_request
+  // trigger is ever added, this guard forces the warm condition to be
+  // re-checked instead of silently warming from PR validation.
+  assert.doesNotMatch(workflow, /pull_request/);
+  // The script side of the bound: passes capped at 2, non-200 exits 1.
+  const script = readFileSync("scripts/warm-public-cache.mjs", "utf8");
+  assert.match(script, /Math\.min\(\s*2,/);
+  assert.match(script, /if \(failures > 0\) process\.exitCode = 1;/);
+});
