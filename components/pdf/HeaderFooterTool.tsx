@@ -30,6 +30,7 @@ import {
   L2WorkspacePanel,
   L2WorkspaceToolbar,
   ToolActionBar,
+  useUnifiedWorkspaceChrome,
 } from "@/components/pdf/workspace/ToolWorkspace";
 import { HeaderFooterPreview } from "@/components/pdf/headerFooter/HeaderFooterPreview";
 import { FileIcon } from "@/components/ui/FileIcon";
@@ -161,6 +162,7 @@ function ZoneEditor({
 }
 
 export default function HeaderFooterTool() {
+  const unifiedChrome = useUnifiedWorkspaceChrome();
   const { availability, track } = useAnalytics();
   const { continuationTarget, takeContinuation } = useWorkspaceDocument();
   const openedTrackedRef = useRef(false);
@@ -512,13 +514,17 @@ export default function HeaderFooterTool() {
 
       <L2WorkspaceToolbar>
         <L2ToolbarButton onClick={resetTool}>Start new</L2ToolbarButton>
-        <span className="ml-auto text-xs font-bold text-[var(--text-subtle)]">{pdf.file.name}</span>
+        {!unifiedChrome ? (
+          <span className="ml-auto text-xs font-bold text-[var(--text-subtle)]">{pdf.file.name}</span>
+        ) : null}
       </L2WorkspaceToolbar>
 
       <L2WorkspaceGrid
         main={
           <L2WorkspacePanel>
-            <L2FileCard icon={<FileIcon />} name={pdf.file.name} meta={`${pdf.pageCount} page${pdf.pageCount === 1 ? "" : "s"} · ${formatFileSize(pdf.file.size)}`} />
+            {!unifiedChrome ? (
+              <L2FileCard icon={<FileIcon />} name={pdf.file.name} meta={`${pdf.pageCount} page${pdf.pageCount === 1 ? "" : "s"} · ${formatFileSize(pdf.file.size)}`} />
+            ) : null}
 
             <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-[var(--text-primary)]/10 bg-[var(--atelier-surface-1)]/60 px-3 py-2">
               <button type="button" disabled={pageIndex === 0} onClick={() => setPageIndex((c) => Math.max(0, c - 1))} className="rounded-full border border-[var(--text-primary)]/14 px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)]/70 transition hover:border-[var(--lumeo-gold)]/40 disabled:opacity-35">
