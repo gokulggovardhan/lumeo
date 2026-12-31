@@ -117,9 +117,10 @@ export function WorkspaceStatusBar() {
               aria-live="polite"
               className="min-w-14 text-center text-xs font-extrabold tabular-nums text-[var(--text-primary)]"
             >
-              {viewContext.fitMode === "custom"
-                ? workspaceZoomLabel(viewContext.zoom)
-                : workspaceFitModeLabel(viewContext.fitMode)}
+              {/* Zoom only: the pressed Fit width/Fit page button
+                  beside it already names the fit mode, so repeating
+                  "Fit width" here duplicated the same words. */}
+              {workspaceZoomLabel(viewContext.zoom)}
             </span>
             <button
               type="button"
