@@ -29,7 +29,8 @@ function changeSummaries(
 
 export function WorkspaceFinish() {
   const router = useRouter();
-  const { document, continueCurrent, clearDocument } = useWorkspaceDocument();
+  const { document, continueCurrent, clearDocument, requestWorkspaceAction } =
+    useWorkspaceDocument();
   const { download, error, downloaded, resetDownloaded } =
     useWorkspaceDownload();
   const [name, setName] = useState(() =>
@@ -85,13 +86,21 @@ export function WorkspaceFinish() {
   const pageLabel = `${currentDocument.revision.pageCount} ${currentDocument.revision.pageCount === 1 ? "page" : "pages"}`;
 
   function moveToCompress() {
-    if (!continueCurrent("optimize")) return;
-    router.push("/pdf/compress");
+    requestWorkspaceAction(
+      { kind: "navigate", fromArea: "export", toArea: "optimize" },
+      () => {
+        if (!continueCurrent("optimize")) return;
+        router.push("/pdf/compress");
+      },
+    );
   }
 
   function startAnotherPdf() {
-    clearDocument();
-    router.push("/pdf");
+    // Undownloaded committed work must never be cleared silently.
+    requestWorkspaceAction({ kind: "clear-document" }, () => {
+      clearDocument();
+      router.push("/pdf");
+    });
   }
 
   function downloadPdf() {
