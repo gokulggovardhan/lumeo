@@ -178,6 +178,10 @@ test("shell mounts rail/panel lazily, desktop only, children untouched otherwise
   assert.match(shell, /min-width: 1024px/);
   assert.match(shell, /isWorkspaceRailRoute\(pathname\)/);
   assert.match(shell, /isWorkspacePanelRoute\(pathname\)/);
+  // Constant DOM shape: inactive shell is display:contents, never a
+  // fragment swap that would remount tool children and lose state.
+  assert.match(shell, /"contents"/);
+  assert.doesNotMatch(shell, /return <>\{children\}<\/>/);
   assert.doesNotMatch(
     shell,
     /localStorage|sessionStorage|indexedDB|fetch\(|<h1[\s>]/i,
