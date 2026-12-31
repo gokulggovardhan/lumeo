@@ -662,6 +662,14 @@ export default function CropPdfTool() {
         )}
       </ToolActionBar>
 
+      {downloadUrl ? (
+        <p className="text-sm leading-6 text-[var(--text-secondary)]">
+          Cropped area is hidden, not removed. Content outside the crop box
+          may still be present in the file and could be recovered. Do not
+          rely on cropping to remove private information.
+        </p>
+      ) : null}
+
       {downloadUrl && continuation ? (
         <ContinueWithPdf
           sourceArea="pages"
