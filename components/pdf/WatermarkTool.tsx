@@ -564,6 +564,14 @@ export default function WatermarkTool() {
           bytes={pdf.bytes}
           pageCount={pdf.pageCount}
           document={workspaceDocument}
+          draftState={
+            canUndo ||
+            contentMode !== "text" ||
+            pageRangeInput !== "" ||
+            exportedBytes
+              ? "dirty"
+              : "clean"
+          }
         />
       ) : null}
 
