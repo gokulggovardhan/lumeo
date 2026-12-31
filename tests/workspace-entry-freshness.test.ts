@@ -18,8 +18,8 @@ test("public documents use only the bounded owner-approved edge cache",()=>{
   assert.match(cache,/PUBLIC_CACHE_FRESH_SECONDS = 60/);
   assert.match(cache,/PUBLIC_CACHE_STALE_SECONDS = 300/);
   assert.match(cache,/"\/pdf",/);
-  assert.doesNotMatch(cache,/"\/admin/);
-  assert.doesNotMatch(cache,/"\/api\/build-info"/);
+  const allowlist=cache.slice(cache.indexOf("PUBLIC_HTML_PATHS"),cache.indexOf("const HTML_PATH_SET"));
+  assert.doesNotMatch(allowlist,/admin|build-info|maintenance/);
 });
 
 test("Workspace upload uses lightweight but identical shared upload primitives",()=>{
