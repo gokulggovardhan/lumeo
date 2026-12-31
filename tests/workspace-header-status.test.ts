@@ -115,6 +115,7 @@ test("unified chrome is client-only, heading-free and storage/network free", () 
   const header = read("components/pdf/workspace/WorkspaceHeader.tsx");
   const status = read("components/pdf/workspace/WorkspaceStatusBar.tsx");
   const hook = read("components/pdf/workspace/useWorkspaceDownload.ts");
+  assert.match(hook, /activeArea: previousArea/);
   for (const source of [header, status, hook]) {
     assert.match(source, /^"use client";/);
     assert.doesNotMatch(
