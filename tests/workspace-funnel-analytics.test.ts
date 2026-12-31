@@ -54,7 +54,7 @@ test("Workspace analytics remains optional and never blocks the document lifecyc
     );
   }
   const provider = read("components/pdf/workspace/WorkspaceDocumentProvider.tsx");
-  const finish = read("components/pdf/workspace/WorkspaceFinish.tsx");
+  const finish = read("components/pdf/workspace/useWorkspaceDownload.ts");
   assert.match(provider, /analyticsAvailability !== "enabled"/);
   assert.match(provider, /funnelRef\.current/);
   assert.match(provider, /previous\.area !== area/);
