@@ -142,6 +142,8 @@ async function dragBy(page: Page, dx: number, dy: number, steps: number) {
     node.scrollIntoView({ block: "center", inline: "center" }),
   );
   await expect(placed).toBeVisible();
+  // Let any smooth-scroll settle so mouse coordinates match the box.
+  await page.waitForTimeout(350);
 
   const box = await placed.boundingBox();
   if (!box) throw new Error("placed element has no box");
