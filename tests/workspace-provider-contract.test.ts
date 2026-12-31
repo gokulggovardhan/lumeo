@@ -194,3 +194,95 @@ test("document health stays contextual, compact, and connected to proven tools",
     /diagnostics dashboard|document analyzer|technical diagnostics/i,
   );
 });
+
+test("Batch C2 guard: keyed draft reports, one choke point, every binding explicit", () => {
+  const provider = read(
+    "components/pdf/workspace/WorkspaceDocumentProvider.tsx",
+  );
+  const binding = read(
+    "components/pdf/workspace/WorkspaceDocumentBinding.tsx",
+  );
+  // Required draftState, no silent default; keyed report + own cleanup.
+  assert.match(binding, /draftState: WorkspaceDraftState;/);
+  assert.doesNotMatch(binding, /draftState =/);
+  assert.match(binding, /reportDraftState\(\{ area, documentId: document\.id, state: draftState \}\)/);
+  assert.match(binding, /clearDraftReport/);
+  // Provider: keyed reports, stale-document ignore, pending guard,
+  // acknowledgement once per document, reset on confirmed navigation.
+  assert.match(provider, /WorkspaceDraftReport/);
+  assert.match(provider, /report\.documentId !== current\.session\.state\.document\.id/);
+  assert.match(provider, /previous\[area\]\?\.documentId !== documentId/);
+  assert.match(provider, /pendingGuard/);
+  assert.match(provider, /requestWorkspaceAction/);
+  assert.match(provider, /assessWorkspaceGuard/);
+  assert.match(provider, /acknowledgedReasons:/);
+  assert.match(provider, /clearDraftReport\(\n\s+current\.session\.state\.activeArea/);
+  assert.match(provider, /WorkspaceConfirmDialog/);
+  assert.doesNotMatch(provider, /reportDraftUnsavedChanges/);
+
+  // Every workspace binding passes an explicit draftState: no binding
+  // may omit it (unknown must stay unreachable except genuine
+  // projection failure in Edit/Sign).
+  const bindingFiles: Record<string, number> = {
+    "components/pdf/EditPdfTool.tsx": 1,
+    "components/pdf/SignPdfTool.tsx": 1,
+    "components/pdf/OrganizePdfTool.tsx": 1,
+    "components/pdf/WatermarkTool.tsx": 1,
+    "components/pdf/PageNumbersTool.tsx": 1,
+    "components/pdf/HeaderFooterTool.tsx": 1,
+    "components/pdf/CompressPdfTool.tsx": 2,
+  };
+  for (const [path, expected] of Object.entries(bindingFiles)) {
+    const source = read(path);
+    assert.equal(
+      (source.match(/<WorkspaceDocumentBinding/g) ?? []).length,
+      expected,
+      path,
+    );
+    assert.equal(
+      (source.match(/draftState=/g) ?? []).length,
+      expected,
+      `${path} must pass draftState on every binding`,
+    );
+    assert.doesNotMatch(source, /hasUnsavedChanges=\{/, path);
+  }
+  // Incompatible Edit/Sign projection reports unknown, never clean.
+  for (const path of [
+    "components/pdf/EditPdfTool.tsx",
+    "components/pdf/SignPdfTool.tsx",
+  ]) {
+    assert.match(read(path), /: "unknown"\}/, path);
+  }
+  // Add/Compress report real dirty state, not a constant.
+  assert.match(read("components/pdf/WatermarkTool.tsx"), /exportedBytes/);
+  assert.match(
+    read("components/pdf/PageNumbersTool.tsx"),
+    /createDefaultPageNumbersConfig\(\)/,
+  );
+  assert.match(
+    read("components/pdf/HeaderFooterTool.tsx"),
+    /createDefaultHeaderFooterConfig\(\)/,
+  );
+  const compress = read("components/pdf/CompressPdfTool.tsx");
+  assert.match(compress, /compressDraftState/);
+  assert.match(compress, /requestWorkspaceAction\(\{ kind: "apply", area: "optimize" \}/);
+
+  // Guard choke points: header nav + history, mobile nav, Finish
+  // compress/clear, and the single download funnel.
+  const header = read("components/pdf/workspace/WorkspaceHeader.tsx");
+  assert.match(header, /kind: "navigate"/);
+  assert.match(header, /\{ kind: "history", direction \}/);
+  const finish = read("components/pdf/workspace/WorkspaceFinish.tsx");
+  assert.match(finish, /\{ kind: "clear-document" \}/);
+  assert.match(finish, /fromArea: "export", toArea: "optimize"/);
+  const download = read("components/pdf/workspace/useWorkspaceDownload.ts");
+  assert.match(download, /requestWorkspaceAction\(\{ kind: "download" \}/);
+  // Download honesty signals derive from committed operations.
+  assert.match(provider, /elementType === "whiteout"/);
+  assert.match(provider, /elementType === "signature" \|\| elementType === "initials"/);
+  // Standalone Crop carries the hidden-not-removed honesty copy.
+  assert.match(
+    read("components/pdf/CropPdfTool.tsx"),
+    /hidden, not removed/,
+  );
+});
