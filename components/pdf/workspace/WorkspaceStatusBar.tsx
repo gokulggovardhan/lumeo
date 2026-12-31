@@ -3,6 +3,9 @@
 import { usePathname } from "next/navigation";
 import {
   isWorkspaceStatusRoute,
+  isWorkspaceFitPageRoute,
+  isWorkspaceZoomRoute,
+  nextWorkspaceZoom,
   workspaceAreaForRoute,
   workspaceAreaLabel,
 } from "@/lib/pdf/workspace/presentation";
@@ -18,15 +21,14 @@ import {
 } from "./WorkspaceDocumentProvider";
 
 /**
- * Workspace status bar (Premium Refinement V1.0, Batch 2): current page
- * selector, read-only zoom/fit context chips, area, revision and draft
- * state. Page Prev/Next update the shared view context and move the
- * wired Sign canvas immediately; the page is preserved across area
- * switches. Zoom/fit are truthful read-only chips in this batch — no
- * canvas consumes zoom yet, so they are not fake controls. They become
- * controls in the batch that wires Edit/rail zoom consumption.
- * Client-only; hidden on Finish and outside workspace routes (never
- * Merge/Split/creator/standalone).
+ * Workspace status bar (Premium Refinement V1.0, Batches 2 + A):
+ * current page selector, zoom/fit, area, revision and draft state.
+ * Page Prev/Next update the shared view context and move wired
+ * canvases immediately; the page is preserved across area switches.
+ * Zoom/fit are real controls only on routes whose canvas consumes
+ * them (Edit, Pages, Sign); elsewhere the truthful read-only view
+ * chip remains — never a fake control. Client-only; hidden on Finish
+ * and outside workspace routes (never Merge/Split/creator/standalone).
  */
 export function WorkspaceStatusBar() {
   const pathname = usePathname();
@@ -91,13 +93,80 @@ export function WorkspaceStatusBar() {
           </button>
         </div>
 
-        <span
-          data-workspace-view-chip
-          className="rounded-[var(--radius-sm)] bg-[var(--surface-raised)] px-2 py-1 text-[11px] font-extrabold text-[var(--text-secondary)]"
-        >
-          View {workspaceZoomLabel(viewContext.zoom)} ·{" "}
-          {workspaceFitModeLabel(viewContext.fitMode)}
-        </span>
+        {isWorkspaceZoomRoute(pathname) ? (
+          <span
+            data-workspace-zoom-controls
+            className="flex items-center gap-1"
+          >
+            <button
+              type="button"
+              aria-label="Zoom out"
+              disabled={nextWorkspaceZoom(viewContext.zoom, "out") === null}
+              onClick={() => {
+                const zoom = nextWorkspaceZoom(viewContext.zoom, "out");
+                if (zoom !== null) {
+                  updateViewContext({ zoom, fitMode: "custom" });
+                }
+              }}
+              className="lumeo-focus-ring inline-flex min-h-11 min-w-11 items-center justify-center rounded-[var(--radius-md)] text-sm font-extrabold text-[var(--text-secondary)] transition hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <span aria-hidden="true">−</span>
+            </button>
+            <span
+              data-workspace-view-chip
+              aria-live="polite"
+              className="min-w-14 text-center text-xs font-extrabold tabular-nums text-[var(--text-primary)]"
+            >
+              {viewContext.fitMode === "custom"
+                ? workspaceZoomLabel(viewContext.zoom)
+                : workspaceFitModeLabel(viewContext.fitMode)}
+            </span>
+            <button
+              type="button"
+              aria-label="Zoom in"
+              disabled={nextWorkspaceZoom(viewContext.zoom, "in") === null}
+              onClick={() => {
+                const zoom = nextWorkspaceZoom(viewContext.zoom, "in");
+                if (zoom !== null) {
+                  updateViewContext({ zoom, fitMode: "custom" });
+                }
+              }}
+              className="lumeo-focus-ring inline-flex min-h-11 min-w-11 items-center justify-center rounded-[var(--radius-md)] text-sm font-extrabold text-[var(--text-secondary)] transition hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <span aria-hidden="true">+</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={viewContext.fitMode === "fit-width"}
+              onClick={() =>
+                updateViewContext({ zoom: 1, fitMode: "fit-width" })
+              }
+              className="lumeo-focus-ring inline-flex min-h-11 items-center rounded-[var(--radius-md)] px-2 text-[11px] font-extrabold text-[var(--text-secondary)] transition hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)] aria-pressed:bg-[var(--surface-selected)] aria-pressed:text-[var(--text-primary)]"
+            >
+              Fit width
+            </button>
+            {isWorkspaceFitPageRoute(pathname) ? (
+            <button
+              type="button"
+              aria-pressed={viewContext.fitMode === "fit-page"}
+              onClick={() =>
+                updateViewContext({ zoom: 1, fitMode: "fit-page" })
+              }
+              className="lumeo-focus-ring inline-flex min-h-11 items-center rounded-[var(--radius-md)] px-2 text-[11px] font-extrabold text-[var(--text-secondary)] transition hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)] aria-pressed:bg-[var(--surface-selected)] aria-pressed:text-[var(--text-primary)]"
+            >
+              Fit page
+            </button>
+            ) : null}
+          </span>
+        ) : (
+          <span
+            data-workspace-view-chip
+            className="rounded-[var(--radius-sm)] bg-[var(--surface-raised)] px-2 py-1 text-[11px] font-extrabold text-[var(--text-secondary)]"
+          >
+            View {workspaceZoomLabel(viewContext.zoom)} ·{" "}
+            {workspaceFitModeLabel(viewContext.fitMode)}
+          </span>
+        )}
 
         <span className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-bold text-[var(--text-secondary)]">
           {area ? <span>{workspaceAreaLabel(area)}</span> : null}
