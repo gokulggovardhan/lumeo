@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
 import { lumeoTools } from "../lib/tools/catalog.ts";
+import { pdfToolDefinitions } from "../lib/tools/registry.ts";
 
 function findAction(slug: string) {
   for (const tool of lumeoTools) {
@@ -37,11 +37,11 @@ test("html-to-pdf is live and routed to /pdf/html-to-pdf", () => {
   assert.equal(action?.route, "/pdf/html-to-pdf");
 });
 
-test("PdfToolRegistry includes the three new tools", () => {
-  const registryContent = readFileSync("components/pdf/PdfToolRegistry.tsx", "utf8");
-  assert.match(registryContent, /slug:\s*"organize"/);
-  assert.match(registryContent, /slug:\s*"html-to-pdf"/);
-  assert.match(registryContent, /slug:\s*"extract-text"/);
+test("registry PdfTool definitions include the three new tools", () => {
+  const slugs = pdfToolDefinitions().map((tool) => tool.slug);
+  assert.ok(slugs.includes("organize"));
+  assert.ok(slugs.includes("html-to-pdf"));
+  assert.ok(slugs.includes("extract-text"));
 });
 
 test("edit is live and routed to /pdf/edit", () => {
@@ -51,9 +51,8 @@ test("edit is live and routed to /pdf/edit", () => {
   assert.equal(action?.route, "/pdf/edit");
 });
 
-test("PdfToolRegistry includes edit", () => {
-  const registryContent = readFileSync("components/pdf/PdfToolRegistry.tsx", "utf8");
-  assert.match(registryContent, /slug:\s*"edit"/);
+test("registry PdfTool definitions include edit", () => {
+  assert.ok(pdfToolDefinitions().some((tool) => tool.slug === "edit"));
 });
 
 test("watermark is live and routed to /pdf/watermark", () => {
@@ -63,7 +62,6 @@ test("watermark is live and routed to /pdf/watermark", () => {
   assert.equal(action?.route, "/pdf/watermark");
 });
 
-test("PdfToolRegistry includes watermark", () => {
-  const registryContent = readFileSync("components/pdf/PdfToolRegistry.tsx", "utf8");
-  assert.match(registryContent, /slug:\s*"watermark"/);
+test("registry PdfTool definitions include watermark", () => {
+  assert.ok(pdfToolDefinitions().some((tool) => tool.slug === "watermark"));
 });
