@@ -29,6 +29,7 @@ import { WorkspaceDocumentBinding } from "@/components/pdf/workspace/WorkspaceDo
 import {
   useWorkspaceDocument,
   useWorkspaceViewContext,
+  WorkspaceDraftHistoryBinding,
 } from "@/components/pdf/workspace/WorkspaceDocumentProvider";
 import {
   L2FileCard,
@@ -43,6 +44,7 @@ import {
   L2WorkspaceStatus,
   L2WorkspaceToolbar,
   ToolActionBar,
+  useUnifiedWorkspaceChrome,
 } from "@/components/pdf/workspace/ToolWorkspace";
 import { PlacedElementView } from "@/components/pdf/sign/PlacedElementView";
 import { SignatureCreator, type CreatedSignature } from "@/components/pdf/sign/SignatureCreator";
@@ -136,6 +138,7 @@ function SignIcon() {
 }
 
 export default function SignPdfTool() {
+  const unifiedChrome = useUnifiedWorkspaceChrome();
   const { availability, track } = useAnalytics();
   const {
     continuationTarget,
@@ -878,25 +881,40 @@ export default function SignPdfTool() {
         />
       ) : null}
 
+      <WorkspaceDraftHistoryBinding
+        canUndo={canUndo}
+        canRedo={canRedo}
+        undo={undo}
+        redo={redo}
+      />
+
       <L2WorkspaceToolbar>
-        <L2ToolbarButton onClick={undo} disabled={!canUndo}>
-          Undo
-        </L2ToolbarButton>
-        <L2ToolbarButton onClick={redo} disabled={!canRedo}>
-          Redo
-        </L2ToolbarButton>
+        {!unifiedChrome ? (
+          <>
+            <L2ToolbarButton onClick={undo} disabled={!canUndo}>
+              Undo
+            </L2ToolbarButton>
+            <L2ToolbarButton onClick={redo} disabled={!canRedo}>
+              Redo
+            </L2ToolbarButton>
+          </>
+        ) : null}
         <L2ToolbarButton onClick={startNew}>Start new</L2ToolbarButton>
-        <span className="ml-auto text-xs font-bold text-[var(--text-subtle)]">{pdf.file.name}</span>
+        {!unifiedChrome ? (
+          <span className="ml-auto text-xs font-bold text-[var(--text-subtle)]">{pdf.file.name}</span>
+        ) : null}
       </L2WorkspaceToolbar>
 
       <L2WorkspaceGrid
         main={
           <L2WorkspacePanel>
-            <L2FileCard
-              icon={<FileIcon />}
-              name={pdf.file.name}
-              meta={`${pdf.pageCount} page${pdf.pageCount === 1 ? "" : "s"} · ${formatFileSize(pdf.file.size)}`}
-            />
+            {!unifiedChrome ? (
+              <L2FileCard
+                icon={<FileIcon />}
+                name={pdf.file.name}
+                meta={`${pdf.pageCount} page${pdf.pageCount === 1 ? "" : "s"} · ${formatFileSize(pdf.file.size)}`}
+              />
+            ) : null}
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--text-primary)]/10 bg-[var(--atelier-surface-1)]/60 px-3 py-2">
               <div className="flex items-center gap-3">
