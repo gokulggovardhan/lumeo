@@ -29,7 +29,7 @@ const TOOL_ROUTES = [
 
 function toolSeoEntries() {
   const source = readFileSync("components/pdf/ToolSeoContent.tsx", "utf8");
-  const entries = new Map();
+  const entries = new Map<string, string>();
   const parts = source.split(/^ {2}"([^"]+)": \{$/m);
   for (let i = 1; i < parts.length; i += 2) {
     entries.set(parts[i], parts[i + 1]);
@@ -37,7 +37,8 @@ function toolSeoEntries() {
   return entries;
 }
 
-function relatedHrefs(block) {
+function relatedHrefs(block: string | undefined) {
+  if (!block) return null;
   const match = block.match(/relatedTools: \[([\s\S]*?)\n {4}\],/);
   if (!match) return null;
   return [...match[1].matchAll(/href: "([^"]+)"/g)].map((m) => m[1]);
@@ -86,7 +87,9 @@ test("dead FAQ/HowTo schema builders stay removed", () => {
 test("guides metadata title and description are descriptive lengths", () => {
   const source = readFileSync("app/guides/page.tsx", "utf8");
   const metadata = source.split("function ToolGuide")[0];
-  const title = metadata.match(/absolute: "([^"]+)"/)[1];
+  const titleMatch = metadata.match(/absolute: "([^"]+)"/);
+  assert.ok(titleMatch, "guides absolute title must exist");
+  const title = titleMatch[1];
   assert.ok(title.length >= 30 && title.length <= 60, `guides title length ${title.length}`);
   const descriptions = [...metadata.matchAll(/description:\s*\n?\s*"([^"]+)"/g)].map(
     (m) => m[1],
