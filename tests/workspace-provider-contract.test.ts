@@ -103,7 +103,7 @@ test("cross-tool history restores actual revisions and stays browser-memory only
   );
   const history = read("lib/pdf/workspace/revisionHistory.ts");
   const controls = read(
-    "components/pdf/workspace/WorkspaceHistoryControls.tsx",
+    "components/pdf/workspace/WorkspaceHeader.tsx",
   );
   const layout = read("app/pdf/layout.tsx");
 
@@ -117,7 +117,7 @@ test("cross-tool history restores actual revisions and stays browser-memory only
   assert.match(controls, />\s*Undo\s*</);
   assert.match(controls, />\s*Redo\s*</);
   assert.match(controls, /Recent changes/);
-  assert.match(layout, /WorkspaceHistoryControls/);
+  assert.match(layout, /WorkspaceHeader/);
 
   for (const source of [provider, history, controls]) {
     assert.doesNotMatch(source, /localStorage|sessionStorage|indexedDB|OPFS/i);
@@ -134,19 +134,26 @@ test("Finish uses the current materialized PDF and one primary download", () => 
   );
 
   assert.match(continuation, /area: "export", label: "Finish", route: "\/pdf\/finish"/);
-  assert.match(finish, /fileForCurrentRevision/);
-  assert.match(finish, /beginWorkspaceExport/);
-  assert.match(finish, /completeWorkspaceExport/);
+  // The download sequence lives in the shared hook used by both the
+  // header Download action and Finish; Finish keeps one primary button.
+  const downloadHook = read(
+    "components/pdf/workspace/useWorkspaceDownload.ts",
+  );
+  assert.match(finish, /useWorkspaceDownload/);
+  assert.match(downloadHook, /fileForCurrentRevision/);
+  assert.match(downloadHook, /beginWorkspaceExport/);
+  assert.match(downloadHook, /completeWorkspaceExport/);
+  assert.match(downloadHook, /workspace_download_started/);
   assert.match(finish, /Download PDF/);
   assert.match(finish, /Reduce size first/);
   assert.match(finish, /continueCurrent\("optimize"\)/);
   assert.match(provider, /continueCurrent/);
   assert.match(provider, /setWorkspaceArea\(current\.session, target\)/);
   const controls = read(
-    "components/pdf/workspace/WorkspaceHistoryControls.tsx",
+    "components/pdf/workspace/WorkspaceHeader.tsx",
   );
-  assert.match(controls, /router\.push\("\/pdf\/finish"\)/);
-  assert.match(controls, />\s*Finish\s*</);
+  assert.match(controls, /WORKSPACE_HEADER_NAV/);
+  assert.match(controls, /aria-label="Workspace tools"/);
   assert.match(page, /robots:/);
   assert.match(page, /index: false/);
   assert.equal((finish.match(/variant="primary"/g) ?? []).length, 1);
