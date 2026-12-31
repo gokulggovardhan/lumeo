@@ -91,7 +91,12 @@ function harness(renderImpl?: () => Promise<Response>) {
 }
 
 test("allowlist covers home, workspace, guides, legal and all 17 tools", () => {
-  assert.equal(PUBLIC_HTML_PATHS.length, 28);
+  assert.equal(PUBLIC_HTML_PATHS.length, 27);
+  assert.equal(PUBLIC_HTML_PATHS.length + PUBLIC_JSON_PATHS.length, 29);
+  // /features 308-redirects to / by design and is never stored:
+  // it must stay out of the allowlist (Batch 3 defect guard).
+  assert.ok(!PUBLIC_HTML_PATHS.includes("/features"));
+  assert.equal(publicCacheKind(htmlRequest("/features")), null);
   for (const pathname of PUBLIC_HTML_PATHS) {
     assert.equal(publicCacheKind(htmlRequest(pathname)), "html", pathname);
   }
@@ -345,7 +350,7 @@ test("cache failures fail open to a normal render", async () => {
   const matchFails = harness();
   matchFails.cache.failMatch = true;
   const served = await handlePublicEdgeCache(
-    htmlRequest("/features"),
+    htmlRequest("/about"),
     matchFails.render,
     matchFails.options,
   );
@@ -356,7 +361,7 @@ test("cache failures fail open to a normal render", async () => {
   const putFails = harness();
   putFails.cache.failPut = true;
   const servedDespitePut = await handlePublicEdgeCache(
-    htmlRequest("/features"),
+    htmlRequest("/about"),
     putFails.render,
     putFails.options,
   );
@@ -366,7 +371,11 @@ test("cache failures fail open to a normal render", async () => {
 
 test("admin purge list is bounded and purge deletes seeded keys", async () => {
   const urls = adminPurgeKeyUrls(BUILD);
-  assert.equal(urls.length, 30);
+  assert.equal(urls.length, 29);
+  assert.ok(
+    !urls.some((url) => new URL(url).pathname === "/features"),
+    "/features redirect must not be in the purge list",
+  );
   assert.ok(urls.length <= 50);
   assert.ok(urls.every((url) => url.includes(`__lumeo_build=${BUILD}`)));
   assert.deepEqual(adminPurgeKeyUrls(""), []);
@@ -379,7 +388,7 @@ test("admin purge list is bounded and purge deletes seeded keys", async () => {
   const purged = await purgePublicEdgeCache(h.options);
   assert.equal(purged, 2);
   assert.equal(h.cache.store.size, 0);
-  assert.equal(h.cache.deletes, 30);
+  assert.equal(h.cache.deletes, 29);
 });
 
 test("admin mutation detection is POST + success/redirect only", () => {
@@ -427,6 +436,7 @@ test("warm script is bounded, secret-free and reports edge state", () => {
   assert.match(script, /"\/pdf\/merge"/);
   assert.match(script, /"\/pdf\/split"/);
   assert.match(script, /"\/api\/analytics\/setting"/);
+  assert.doesNotMatch(script, /"\/features"/);
   assert.match(script, /x-lumeo-edge-cache/);
   assert.doesNotMatch(script, /authorization|["']cookie["']\s*:|api[_-]?key\s*[:=]|process\.env\.[A-Z_]*(SECRET|TOKEN|KEY)/i);
 });
