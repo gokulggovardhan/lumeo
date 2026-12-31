@@ -297,6 +297,9 @@ export function WorkspaceDocumentProvider({
   const [documentHealth, setDocumentHealth] =
     useState<WorkspaceDocumentHealthFacts>({});
   const [draftUnsavedChanges, setDraftUnsavedChanges] = useState(false);
+  const reportDraftUnsavedChanges = useCallback((dirty: boolean) => {
+    setDraftUnsavedChanges(dirty);
+  }, []);
   // View context is stored with the document identity + page topology
   // it belongs to and derived during render: a new document resets it,
   // a topology change (reorder/delete/insert, undo/redo) reconciles it,
