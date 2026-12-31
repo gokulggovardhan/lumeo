@@ -684,6 +684,15 @@ test("unified header and status bar preserve the Sign page and download the curr
     toolsNav.getByRole("button", { name: "Compress", exact: true }),
   ).toHaveCount(0);
 
+  // Identity and history appear exactly once: the legacy Organize
+  // header/status/toolbar duplication is suppressed under unified chrome.
+  await expect(
+    page.getByRole("heading", { name: "Organize PDF", exact: true }),
+  ).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Redo", exact: true })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Start new", exact: true })).toBeVisible();
+
   const status = page.locator("[data-workspace-status-bar]");
   await expect(status).toBeVisible();
   await expect(status.locator("[data-workspace-status-page]")).toHaveText(
@@ -738,6 +747,17 @@ test("unified header and status bar preserve the Sign page and download the curr
   // bottom mobile nav is unchanged.
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(header).toBeVisible();
+  const filenameBox = await header
+    .locator("[data-workspace-document-filename]")
+    .boundingBox();
+  const pagesBox = await header
+    .locator("[data-workspace-document-pages]")
+    .boundingBox();
+  expect(filenameBox).not.toBeNull();
+  expect(pagesBox).not.toBeNull();
+  // Long filename gets a readable row and never overlaps the metadata.
+  expect(filenameBox!.width).toBeGreaterThan(120);
+  expect(filenameBox!.y + filenameBox!.height).toBeLessThanOrEqual(pagesBox!.y + 1);
   await expectMobileNavFits(page, 390, 844);
   const overflow = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
