@@ -42,13 +42,17 @@ const ADMIN_HOST = "admin.lumeo.in";
 
 // Exact public HTML allowlist. Dynamic guide/category slugs are
 // matched by the bounded patterns in isAllowlistedHtmlPath below.
+// /features is deliberately excluded: it is a 308 redirect to /
+// by design, and only 200 responses are stored, so allowlisting
+// or warming it could never produce a cache hit (Batch 3 defect:
+// production health warm failed on its 308 while all 29 real
+// routes passed).
 export const PUBLIC_HTML_PATHS: readonly string[] = [
   "/",
   "/pdf",
   "/pdf-tools",
   "/guides",
   "/about",
-  "/features",
   "/privacy",
   "/terms",
   "/security",
@@ -386,7 +390,7 @@ export async function handlePublicEdgeCache(
 /**
  * Every enumerable allowlist key for admin purge (dynamic guide /
  * category slugs cannot be enumerated; they are bounded by the 60 s
- * fresh TTL). 28 HTML + 2 JSON = 30 keys, within the ≤50 budget.
+ * fresh TTL). 27 HTML + 2 JSON = 29 keys, within the ≤50 budget.
  */
 export function adminPurgeKeyUrls(buildSha: string): string[] {
   if (!buildSha.trim()) return [];
