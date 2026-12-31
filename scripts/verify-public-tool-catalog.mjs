@@ -74,14 +74,15 @@ try {
   assert(!/service_role/i.test(data), "Public data layer must not reference service_role.");
 
   const fallback = read("lib/public-catalog/fallback.ts");
+  const registry = read("lib/tools/registry.ts");
   assert(
-    fallback.includes('const fallbackOrder = ["merge", "split", "compress", "jpg-to-pdf", "pdf-to-jpg"]'),
+    registry.includes('"merge",\n  "split",\n  "compress",\n  "jpg-to-pdf",\n  "pdf-to-jpg"'),
     "Fallback order must be Merge, Split, Compress, JPG to PDF, PDF to JPG.",
   );
-  assert(fallback.includes("const localTools = pdfTools.map"), "Fallback catalog must include every live local registry tool.");
-  assert(fallback.includes('tool.slug === "organize" ? "reorder"'), "Fallback catalog must map Organize to its Admin catalog slug.");
+  assert(fallback.includes("registryPublicTools()"), "Fallback catalog must derive from the Signature Registry.");
+  assert(registry.includes('"catalogSlug": "reorder"'), "Registry must map Organize to its Admin catalog slug.");
   for (const slug of ["crop", "page-numbers", "header-footer", "heic-to-jpeg"]) {
-    assert(fallback.includes(`slug: "${slug}"`), `Fallback catalog must include the live ${slug} route.`);
+    assert(registry.includes(`"slug": "${slug}"`), `Registry must include the live ${slug} route.`);
   }
 
   // Homepage discovery is curated while the complete catalog remains available
@@ -127,8 +128,9 @@ try {
   assert(explorer.includes("href={tool.route}"), "Available directory cards must link directly to tool routes.");
   assert(explorer.includes("Temporarily unavailable") && !explorer.includes("Notify me"), "Unavailable tools must be explicit and non-misleading.");
   assert(explorer.includes("Local-first by default"), "Directory local-first processing guidance is missing.");
-  assert(toolCatalog.includes("searchAliases") && toolCatalog.includes('processing: "browser"'), "Canonical tool actions must own aliases and action-level processing overrides.");
-  assert(tiles.includes("action.dbStatus") && tiles.includes("buildDiscoveryTiles"), "Discovery availability must derive from resolved catalog status.");
+  assert(registry.includes("searchAliases") && registry.includes('"processing": "browser"'), "Registry actions must own aliases and the on-browser processing contract.");
+  assert(toolCatalog.includes("TOOL_REGISTRY"), "Catalog must derive from the Signature Registry.");
+  assert(registry.includes("action.dbStatus") && tiles.includes("buildDiscoveryTiles"), "Discovery availability must derive from resolved catalog status.");
   const publicState = read("lib/tools/public-state.ts");
   const routeGate = read("lib/tools/tool-status.ts");
   assert(publicState.includes("resolveEffectivePublicToolState"), "Central effective public tool-state resolver is missing.");

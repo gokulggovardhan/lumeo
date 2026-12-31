@@ -4,20 +4,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { BrandLockup } from "@/components/BrandMark";
 import { L2PublicFooter } from "@/components/ui/Aura";
+import { FOOTER_TOOL_LINKS } from "@/lib/tools/registry";
 
 const footerGroups = [
   {
     title: "PDF Tools",
-    links: [
-      { label: "Word to PDF", href: "/pdf/word-to-pdf" },
-      { label: "PDF to Word", href: "/pdf/pdf-to-word" },
-      { label: "JPG to PDF", href: "/pdf/jpg-to-pdf" },
-      { label: "Merge PDF", href: "/pdf/merge" },
-      { label: "Split PDF", href: "/pdf/split" },
-      { label: "Compress PDF", href: "/pdf/compress" },
-      { label: "Edit PDF", href: "/pdf/edit" },
-      { label: "All PDF Tools", href: "/pdf-tools" },
-    ],
+    // Signature Registry Phase 1a: tool links derive from
+    // lib/tools/registry.ts (same links, same order, golden-checked).
+    links: [...FOOTER_TOOL_LINKS, { label: "All PDF Tools", href: "/pdf-tools" }],
   },
   {
     title: "Company",
