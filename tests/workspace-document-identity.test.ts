@@ -37,12 +37,13 @@ test("Workspace identity announces full filename, pages, live revision and curre
 
 test("identity is shared in PDF layout, follows existing provider and remains accessible on mobile", () => {
   const layout = readFileSync("app/pdf/layout.tsx", "utf8");
-  const identity = readFileSync("components/pdf/workspace/WorkspaceDocumentIdentity.tsx", "utf8");
-  assert.match(layout, /<WorkspaceDocumentIdentity \/>/);
-  assert.match(layout, /<WorkspaceHistoryControls \/>/);
+  const identity = readFileSync("components/pdf/workspace/WorkspaceHeader.tsx", "utf8");
+  assert.match(layout, /<WorkspaceHeader \/>/);
+  assert.match(layout, /<WorkspaceStatusBar \/>/);
+  assert.doesNotMatch(layout, /WorkspaceDocumentIdentity|WorkspaceHistoryControls/);
   assert.match(identity, /useWorkspaceDocument\(\)/);
-  assert.doesNotMatch(identity, /globalHistory\.connected/);
-  assert.match(identity, /if \(!document\) return null/);
+  assert.match(identity, /isWorkspaceHeaderRoute\(pathname\)/);
+  assert.match(identity, /if \(!document \|\| !isWorkspaceHeaderRoute\(pathname\)\) return null/);
   assert.match(identity, /document\.revision/);
   assert.match(identity, /aria-describedby=\{descriptionId\}/);
   assert.match(identity, /data-workspace-document-filename/);

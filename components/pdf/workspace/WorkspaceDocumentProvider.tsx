@@ -29,6 +29,12 @@ import {
   type DocumentSession,
 } from "@/lib/pdf/workspace/session";
 import {
+  createWorkspaceViewContext,
+  reconcileWorkspaceViewContext,
+  updateWorkspaceViewContext,
+  type WorkspaceViewContext,
+} from "@/lib/pdf/workspace/viewContext";
+import {
   createWorkspaceRuntime,
   createWorkspaceRuntimeFromSession,
   mergeWorkspaceSessions,
@@ -105,10 +111,19 @@ const EMPTY_GLOBAL_HISTORY: WorkspaceGlobalHistoryState = {
   cursor: 0,
 };
 
+export type WorkspaceDraftHistory = {
+  canUndo: boolean;
+  canRedo: boolean;
+  undo: () => void;
+  redo: () => void;
+};
+
 type WorkspaceDocumentContextValue = {
   document: WorkspaceDocumentRuntime | null;
   continuationTarget: WorkspaceArea | null;
   globalHistory: WorkspaceGlobalHistoryState;
+  draftHistory: WorkspaceDraftHistory | null;
+  registerDraftHistory: (history: WorkspaceDraftHistory | null) => void;
   documentHealth: WorkspaceDocumentHealthFacts;
   draftUnsavedChanges: boolean;
   reportDraftUnsavedChanges: (dirty: boolean) => void;
@@ -197,6 +212,48 @@ function assertContinuationTransfer(
 const WorkspaceDocumentContext =
   createContext<WorkspaceDocumentContextValue | null>(null);
 
+/**
+ * View context (current page / selection / zoom / fit / scroll) lives in
+ * a separate context so page and zoom updates do not re-render every
+ * useWorkspaceDocument consumer. In-memory only, like the document.
+ */
+export type WorkspaceViewContextValue = {
+  viewContext: WorkspaceViewContext;
+  updateViewContext: (patch: Partial<WorkspaceViewContext>) => void;
+};
+
+const WorkspaceViewContextState =
+  createContext<WorkspaceViewContextValue | null>(null);
+
+function workspacePageIdsOf(
+  document: WorkspaceDocumentRuntime,
+): readonly string[] {
+  return document.session.state.document.pages
+    .filter((page) => !page.deleted)
+    .map((page) => page.id);
+}
+
+function effectiveWorkspaceViewContext(
+  stored: {
+    documentId: string | null;
+    pageIds: readonly string[];
+    context: WorkspaceViewContext;
+  },
+  document: WorkspaceDocumentRuntime | null,
+): WorkspaceViewContext {
+  if (!document) return createWorkspaceViewContext();
+  const pageIds = workspacePageIdsOf(document);
+  if (stored.documentId !== document.session.state.document.id) {
+    return createWorkspaceViewContext(pageIds[0] ?? null);
+  }
+  const topologyChanged =
+    stored.pageIds.length !== pageIds.length ||
+    stored.pageIds.some((id, index) => id !== pageIds[index]);
+  return topologyChanged
+    ? reconcileWorkspaceViewContext(stored.context, stored.pageIds, pageIds)
+    : stored.context;
+}
+
 function createId(prefix: string): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
     return `${prefix}:${crypto.randomUUID()}`;
@@ -249,9 +306,57 @@ export function WorkspaceDocumentProvider({
   const [documentHealth, setDocumentHealth] =
     useState<WorkspaceDocumentHealthFacts>({});
   const [draftUnsavedChanges, setDraftUnsavedChanges] = useState(false);
+  const [draftHistory, setDraftHistory] =
+    useState<WorkspaceDraftHistory | null>(null);
+  const registerDraftHistory = useCallback(
+    (history: WorkspaceDraftHistory | null) => {
+      setDraftHistory((previous) =>
+        history === null && previous !== null ? null : history ?? previous,
+      );
+    },
+    [],
+  );
   const reportDraftUnsavedChanges = useCallback((dirty: boolean) => {
     setDraftUnsavedChanges(dirty);
   }, []);
+  // View context is stored with the document identity + page topology
+  // it belongs to and derived during render: a new document resets it,
+  // a topology change (reorder/delete/insert, undo/redo) reconciles it,
+  // and a revision publish of the same document preserves the page.
+  // No setState-in-effect, no storage, no network.
+  const [viewState, setViewState] = useState<{
+    documentId: string | null;
+    pageIds: readonly string[];
+    context: WorkspaceViewContext;
+  }>(() => ({
+    documentId: null,
+    pageIds: [],
+    context: createWorkspaceViewContext(),
+  }));
+  const viewContext = useMemo(
+    () => effectiveWorkspaceViewContext(viewState, document),
+    [document, viewState],
+  );
+  const updateViewContext = useCallback(
+    (patch: Partial<WorkspaceViewContext>) => {
+      setViewState((previous) => {
+        const current = documentRef.current;
+        return {
+          documentId: current?.session.state.document.id ?? null,
+          pageIds: current ? workspacePageIdsOf(current) : [],
+          context: updateWorkspaceViewContext(
+            effectiveWorkspaceViewContext(previous, current),
+            patch,
+          ),
+        };
+      });
+    },
+    [],
+  );
+  const viewContextValue = useMemo<WorkspaceViewContextValue>(
+    () => ({ viewContext, updateViewContext }),
+    [updateViewContext, viewContext],
+  );
   const documentHealthDocumentIdRef = useRef<string | null>(null);
 
   const commit = useCallback((next: WorkspaceDocumentRuntime | null) => {
@@ -595,6 +700,7 @@ export function WorkspaceDocumentProvider({
     setContinuationTargetSafely(null);
     syncHistory(null);
     setDraftUnsavedChanges(false);
+    setDraftHistory(null);
     documentHealthDocumentIdRef.current = null;
     setDocumentHealth({});
     commit(null);
@@ -605,6 +711,8 @@ export function WorkspaceDocumentProvider({
       document,
       continuationTarget,
       globalHistory,
+      draftHistory,
+      registerDraftHistory,
       documentHealth,
       draftUnsavedChanges,
       reportDraftUnsavedChanges,
@@ -628,9 +736,11 @@ export function WorkspaceDocumentProvider({
       continueCurrent,
       document,
       documentHealth,
+      draftHistory,
       draftUnsavedChanges,
       fileForCurrentRevision,
       globalHistory,
+      registerDraftHistory,
       redoWorkspace,
       reportDraftUnsavedChanges,
       reportDocumentHealth,
@@ -647,9 +757,47 @@ export function WorkspaceDocumentProvider({
 
   return (
     <WorkspaceDocumentContext.Provider value={value}>
-      {children}
+      <WorkspaceViewContextState.Provider value={viewContextValue}>
+        {children}
+      </WorkspaceViewContextState.Provider>
     </WorkspaceDocumentContext.Provider>
   );
+}
+
+export function useOptionalWorkspaceDocument(): WorkspaceDocumentContextValue | null {
+  return useContext(WorkspaceDocumentContext);
+}
+
+/**
+ * Registers a tool's local draft undo/redo with the unified header so
+ * the header is the only visible Undo/Redo while draft history stays
+ * fully functional. Cleanup only clears this binding's registration.
+ */
+export function WorkspaceDraftHistoryBinding({
+  canUndo,
+  canRedo,
+  undo,
+  redo,
+}: WorkspaceDraftHistory) {
+  const { registerDraftHistory } = useWorkspaceDocument();
+  // Tool undo/redo callbacks change identity every render; registering
+  // them directly would set provider state on every render and loop.
+  // Keep the latest callbacks in a ref and re-register only when the
+  // availability booleans actually change.
+  const handlerRef = useRef({ undo, redo });
+  useEffect(() => {
+    handlerRef.current = { undo, redo };
+  }, [redo, undo]);
+  useEffect(() => {
+    registerDraftHistory({
+      canUndo,
+      canRedo,
+      undo: () => handlerRef.current.undo(),
+      redo: () => handlerRef.current.redo(),
+    });
+    return () => registerDraftHistory(null);
+  }, [canRedo, canUndo, registerDraftHistory]);
+  return null;
 }
 
 export function useWorkspaceDocument(): WorkspaceDocumentContextValue {
@@ -657,6 +805,16 @@ export function useWorkspaceDocument(): WorkspaceDocumentContextValue {
   if (!context) {
     throw new Error(
       "useWorkspaceDocument must be used inside WorkspaceDocumentProvider.",
+    );
+  }
+  return context;
+}
+
+export function useWorkspaceViewContext(): WorkspaceViewContextValue {
+  const context = useContext(WorkspaceViewContextState);
+  if (!context) {
+    throw new Error(
+      "useWorkspaceViewContext must be used inside WorkspaceDocumentProvider.",
     );
   }
   return context;

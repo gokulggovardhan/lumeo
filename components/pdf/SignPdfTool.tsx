@@ -26,7 +26,11 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useAnalytics } from "@/components/analytics/AnalyticsProvider";
 import { ContinueWithPdf } from "@/components/pdf/workspace/ContinueWithPdf";
 import { WorkspaceDocumentBinding } from "@/components/pdf/workspace/WorkspaceDocumentBinding";
-import { useWorkspaceDocument } from "@/components/pdf/workspace/WorkspaceDocumentProvider";
+import {
+  useWorkspaceDocument,
+  useWorkspaceViewContext,
+  WorkspaceDraftHistoryBinding,
+} from "@/components/pdf/workspace/WorkspaceDocumentProvider";
 import {
   L2FileCard,
   L2PanelLabel,
@@ -40,6 +44,7 @@ import {
   L2WorkspaceStatus,
   L2WorkspaceToolbar,
   ToolActionBar,
+  useUnifiedWorkspaceChrome,
 } from "@/components/pdf/workspace/ToolWorkspace";
 import { PlacedElementView } from "@/components/pdf/sign/PlacedElementView";
 import { SignatureCreator, type CreatedSignature } from "@/components/pdf/sign/SignatureCreator";
@@ -133,11 +138,13 @@ function SignIcon() {
 }
 
 export default function SignPdfTool() {
+  const unifiedChrome = useUnifiedWorkspaceChrome();
   const { availability, track } = useAnalytics();
   const {
     continuationTarget,
     takeContinuation,
   } = useWorkspaceDocument();
+  const { viewContext, updateViewContext } = useWorkspaceViewContext();
   const openedTrackedRef = useRef(false);
   const sourceSequenceRef = useRef(1);
   const exportRevisionRef = useRef(0);
@@ -145,7 +152,53 @@ export default function SignPdfTool() {
   const fileLoadAuthorityRef = useRef(createLatestRequestAuthority());
 
   const [pdf, setPdf] = useState<LoadedPdf | null>(null);
-  const [pageIndex, setPageIndex] = useState(0);
+  // Workspace view-context page preservation (Batch 2), derived during
+  // render with no setState-in-effect sync: the status bar and Sign's
+  // own pager/thumbnails share one current page. A local override is
+  // keyed by document + context page so a preserved page wins on
+  // return to Sign, while Sign pager moves write back to the context.
+  const [pageOverride, setPageOverride] = useState<{
+    documentId: string;
+    contextPageId: string | null;
+    index: number;
+  } | null>(null);
+  const signPageIds = pdf
+    ? pdf.workspaceDocument.pages
+        .filter((page) => !page.deleted)
+        .map((page) => page.id)
+    : [];
+  const contextPageIndex = viewContext.currentPageId
+    ? signPageIds.indexOf(viewContext.currentPageId)
+    : -1;
+  const pageIndex =
+    pdf &&
+    pageOverride?.documentId === pdf.workspaceDocument.id &&
+    pageOverride.contextPageId === viewContext.currentPageId
+      ? Math.min(pageOverride.index, Math.max(0, pdf.pageCount - 1))
+      : contextPageIndex >= 0
+        ? contextPageIndex
+        : 0;
+  const setPageIndex = useCallback(
+    (updater: number | ((current: number) => number)) => {
+      if (!pdf) return;
+      const requested =
+        typeof updater === "function" ? updater(pageIndex) : updater;
+      const index = Math.min(
+        Math.max(0, requested),
+        Math.max(0, pdf.pageCount - 1),
+      );
+      setPageOverride({
+        documentId: pdf.workspaceDocument.id,
+        contextPageId: viewContext.currentPageId,
+        index,
+      });
+      const pageId = signPageIds[index];
+      if (pageId && pageId !== viewContext.currentPageId) {
+        updateViewContext({ currentPageId: pageId });
+      }
+    },
+    [pageIndex, pdf, signPageIds, updateViewContext, viewContext.currentPageId],
+  );
   const [pageImageUrl, setPageImageUrl] = useState("");
   const [pageDisplaySize, setPageDisplaySize] = useState<{ width: number; height: number } | null>(null);
   const [error, setError] = useState("");
@@ -828,25 +881,40 @@ export default function SignPdfTool() {
         />
       ) : null}
 
+      <WorkspaceDraftHistoryBinding
+        canUndo={canUndo}
+        canRedo={canRedo}
+        undo={undo}
+        redo={redo}
+      />
+
       <L2WorkspaceToolbar>
-        <L2ToolbarButton onClick={undo} disabled={!canUndo}>
-          Undo
-        </L2ToolbarButton>
-        <L2ToolbarButton onClick={redo} disabled={!canRedo}>
-          Redo
-        </L2ToolbarButton>
+        {!unifiedChrome ? (
+          <>
+            <L2ToolbarButton onClick={undo} disabled={!canUndo}>
+              Undo
+            </L2ToolbarButton>
+            <L2ToolbarButton onClick={redo} disabled={!canRedo}>
+              Redo
+            </L2ToolbarButton>
+          </>
+        ) : null}
         <L2ToolbarButton onClick={startNew}>Start new</L2ToolbarButton>
-        <span className="ml-auto text-xs font-bold text-[var(--text-subtle)]">{pdf.file.name}</span>
+        {!unifiedChrome ? (
+          <span className="ml-auto text-xs font-bold text-[var(--text-subtle)]">{pdf.file.name}</span>
+        ) : null}
       </L2WorkspaceToolbar>
 
       <L2WorkspaceGrid
         main={
           <L2WorkspacePanel>
-            <L2FileCard
-              icon={<FileIcon />}
-              name={pdf.file.name}
-              meta={`${pdf.pageCount} page${pdf.pageCount === 1 ? "" : "s"} · ${formatFileSize(pdf.file.size)}`}
-            />
+            {!unifiedChrome ? (
+              <L2FileCard
+                icon={<FileIcon />}
+                name={pdf.file.name}
+                meta={`${pdf.pageCount} page${pdf.pageCount === 1 ? "" : "s"} · ${formatFileSize(pdf.file.size)}`}
+              />
+            ) : null}
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--text-primary)]/10 bg-[var(--atelier-surface-1)]/60 px-3 py-2">
               <div className="flex items-center gap-3">

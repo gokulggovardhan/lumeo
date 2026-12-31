@@ -2,13 +2,16 @@
 
 import type { ReactNode } from "react";
 import { useState } from "react";
+import { usePathname } from "next/navigation";
 import { LOCAL_FIRST_SHORT } from "@/lib/public-site/copy";
 import type { WorkspaceArea, WorkspaceOperation } from "@/lib/pdf/workspace/model";
 import {
+  isWorkspaceHeaderRoute,
   workspaceAreaDescription,
   workspaceAreaLabel,
   visibleWorkspaceHistory,
 } from "@/lib/pdf/workspace/presentation";
+import { useOptionalWorkspaceDocument } from "./WorkspaceDocumentProvider";
 import {
   AuraButton,
   AuraCard,
@@ -197,17 +200,34 @@ export function L2ToolPageHeader({
 // redesigns in this series reuse it rather than each hand-rolling their own
 // sticky/glass chrome.
 
+/**
+ * True only while the unified Batch 2 header is actually visible
+ * (workspace document in memory on a workspace route). Legacy tool
+ * identity/status chrome and local Undo/Redo suppress themselves then,
+ * so the document identity and history appear exactly once. Standalone
+ * tools, Merge and Split never satisfy this and keep their own chrome.
+ */
+export function useUnifiedWorkspaceChrome(): boolean {
+  const pathname = usePathname();
+  const workspace = useOptionalWorkspaceDocument();
+  return Boolean(workspace?.document) && isWorkspaceHeaderRoute(pathname);
+}
+
 export function L2WorkspaceHeader({
   title,
   description,
   categoryLabel = "PDF TOOL",
   action,
+  preserveUnderUnifiedHeader = false,
 }: {
   title: string;
   description: string;
   categoryLabel?: string;
   action?: ReactNode;
+  preserveUnderUnifiedHeader?: boolean;
 }) {
+  const unifiedChrome = useUnifiedWorkspaceChrome();
+  if (unifiedChrome && !preserveUnderUnifiedHeader) return null;
   return (
     <header className="l2-workspace-header aura-glass-thin sticky top-3 z-20 flex flex-col justify-between gap-4 rounded-[var(--radius-2xl)] px-5 py-4 shadow-[var(--v2-elevation-2)] md:flex-row md:items-center">
       <div className="min-w-0">
@@ -241,10 +261,12 @@ export function L2WorkspaceStatus({
   operations?: readonly WorkspaceOperation[];
   historyCursor?: number;
 }) {
+  const unifiedChrome = useUnifiedWorkspaceChrome();
   const recent = visibleWorkspaceHistory(operations, historyCursor, 1)[0];
   const label = workspaceAreaLabel(activeArea);
   const description = workspaceAreaDescription(activeArea);
 
+  if (unifiedChrome) return null;
   return (
     <div
       className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 rounded-[var(--radius-lg)] border border-[var(--border-hairline)] bg-[rgba(var(--paper-rgb),0.025)] px-3.5 py-2 text-xs"

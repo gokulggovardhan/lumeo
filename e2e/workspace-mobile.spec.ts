@@ -649,3 +649,119 @@ test("Phase 13 cross-browser five-page native Merge preserves invoice and report
     await task.destroy();
   }
 });
+
+test("unified header and status bar preserve the Sign page and download the current revision", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/pdf", { waitUntil: "domcontentloaded" });
+  const upload = page
+    .locator('input[type="file"][data-upload-client-ready="true"]')
+    .first();
+  await expect(upload).toBeAttached({ timeout: 30_000 });
+  await upload.setInputFiles(TWO_PAGE_PDF);
+  await expect(
+    page.getByRole("heading", { name: "Choose your next step.", exact: true }),
+  ).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: /^Pages/ }).click();
+  await expect(page).toHaveURL(/\/pdf\/organize$/);
+  await expect(page.locator("[data-workspace-lifecycle]")).toHaveAttribute(
+    "data-workspace-lifecycle",
+    "ready",
+    { timeout: 90_000 },
+  );
+
+  const header = page.locator("[data-workspace-header]");
+  await expect(header).toBeVisible();
+  await expect(
+    header.locator("[data-workspace-document-pages]"),
+  ).toHaveText("2 pages");
+  const toolsNav = header.getByRole("navigation", { name: "Workspace tools" });
+  await expect(
+    toolsNav.getByRole("button", { name: "Pages", exact: true }),
+  ).toHaveAttribute("aria-current", "page");
+  await expect(
+    toolsNav.getByRole("button", { name: "Compress", exact: true }),
+  ).toHaveCount(0);
+
+  // Identity and history appear exactly once: the legacy Organize
+  // header/status/toolbar duplication is suppressed under unified chrome.
+  await expect(
+    page.getByRole("heading", { name: "Organize PDF", exact: true }),
+  ).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Revert workspace revision", exact: true })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Restore workspace revision", exact: true })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Start new", exact: true })).toBeVisible();
+
+  const status = page.locator("[data-workspace-status-bar]");
+  await expect(status).toBeVisible();
+  await expect(status.locator("[data-workspace-status-page]")).toHaveText(
+    "Page 1 / 2",
+  );
+  await expect(status.locator("[data-workspace-view-chip]")).toContainText(
+    "100%",
+  );
+  await status.getByRole("button", { name: "Next page" }).click();
+  await expect(status.locator("[data-workspace-status-page]")).toHaveText(
+    "Page 2 / 2",
+  );
+
+  // The preserved page moves the wired Sign canvas on arrival.
+  await toolsNav.getByRole("button", { name: "Sign", exact: true }).click();
+  await expect(page).toHaveURL(/\/pdf\/sign$/);
+  await expect(
+    page.getByRole("img", { name: "Page 2 preview", exact: true }),
+  ).toBeVisible({ timeout: 90_000 });
+  await expect(status.locator("[data-workspace-status-page]")).toHaveText(
+    "Page 2 / 2",
+  );
+
+  // Status Prev moves Sign back; Sign's own pager updates the status bar.
+  await status.getByRole("button", { name: "Previous page" }).click();
+  await expect(
+    page.getByRole("img", { name: "Page 1 preview", exact: true }),
+  ).toBeVisible({ timeout: 90_000 });
+  await page.getByRole("button", { name: "Next →", exact: true }).click();
+  await expect(status.locator("[data-workspace-status-page]")).toHaveText(
+    "Page 2 / 2",
+  );
+
+  // Header Download exports the current materialized revision.
+  const downloadPromise = page.waitForEvent("download");
+  await header
+    .getByRole("button", { name: "Download current PDF revision" })
+    .click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/\.pdf$/i);
+
+  // Finish owns the only primary Download PDF; status bar hides there.
+  await toolsNav.getByRole("button", { name: "Finish", exact: true }).click();
+  await expect(page).toHaveURL(/\/pdf\/finish$/);
+  await expect(page.getByRole("button", { name: "Download PDF" })).toHaveCount(1);
+  await expect(page.locator("[data-workspace-status-bar]")).toHaveCount(0);
+  await expect(
+    header.getByRole("button", { name: "Download current PDF revision" }),
+  ).toHaveCount(0);
+
+  // Phone width: header compacts without horizontal overflow and the
+  // bottom mobile nav is unchanged.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(header).toBeVisible();
+  const filenameBox = await header
+    .locator("[data-workspace-document-filename]")
+    .boundingBox();
+  const pagesBox = await header
+    .locator("[data-workspace-document-pages]")
+    .boundingBox();
+  expect(filenameBox).not.toBeNull();
+  expect(pagesBox).not.toBeNull();
+  // Long filename gets a readable row and never overlaps the metadata.
+  expect(filenameBox!.width).toBeGreaterThan(120);
+  expect(filenameBox!.y + filenameBox!.height).toBeLessThanOrEqual(pagesBox!.y + 1);
+  await expectMobileNavFits(page, 390, 844);
+  const overflow = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    viewportWidth: window.innerWidth,
+  }));
+  expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.viewportWidth + 1);
+});

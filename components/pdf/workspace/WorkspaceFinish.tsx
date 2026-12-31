@@ -2,22 +2,15 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useAnalytics } from "@/components/analytics/AnalyticsProvider";
 import { AuraButton, AuraInput, AuraStatus } from "@/components/ui/Aura";
-import { sanitizeFileStem } from "@/lib/pdf/sanitizeFileName";
-import {
-  beginWorkspaceExport,
-  completeWorkspaceExport,
-  failWorkspaceExport,
-} from "@/lib/pdf/workspace/session";
 import { visibleWorkspaceHistory } from "@/lib/pdf/workspace/presentation";
 import { useWorkspaceDocument } from "./WorkspaceDocumentProvider";
+import {
+  useWorkspaceDownload,
+  workspaceDownloadFileName,
+} from "./useWorkspaceDownload";
 import { WorkspaceJourney } from "./WorkspaceJourney";
 import { WorkspaceFlowCreator } from "./WorkspaceFlowCreator";
-
-function outputName(value: string): string {
-  return `${sanitizeFileStem(value.replace(/\.pdf$/i, ""), "lumeo-finished")}.pdf`;
-}
 
 function formatBytes(value: number): string {
   if (value < 1024 * 1024) return `${Math.max(1, Math.round(value / 1024))} KB`;
@@ -36,19 +29,14 @@ function changeSummaries(
 
 export function WorkspaceFinish() {
   const router = useRouter();
-  const { track: trackAnalytics } = useAnalytics();
-  const {
-    document,
-    fileForCurrentRevision,
-    replaceSession,
-    continueCurrent,
-    clearDocument,
-  } = useWorkspaceDocument();
+  const { document, continueCurrent, clearDocument } = useWorkspaceDocument();
+  const { download, error, downloaded, resetDownloaded } =
+    useWorkspaceDownload();
   const [name, setName] = useState(() =>
-    outputName(document?.revision.fileName ?? "lumeo-finished.pdf"),
+    workspaceDownloadFileName(
+      document?.revision.fileName ?? "lumeo-finished.pdf",
+    ),
   );
-  const [error, setError] = useState("");
-  const [downloaded, setDownloaded] = useState(false);
 
   const changes = useMemo(() => {
     if (!document) return [];
@@ -93,7 +81,7 @@ export function WorkspaceFinish() {
   }
 
   const currentDocument = document;
-  const safeName = outputName(name);
+  const safeName = workspaceDownloadFileName(name);
   const pageLabel = `${currentDocument.revision.pageCount} ${currentDocument.revision.pageCount === 1 ? "page" : "pages"}`;
 
   function moveToCompress() {
@@ -107,37 +95,7 @@ export function WorkspaceFinish() {
   }
 
   function downloadPdf() {
-    setError("");
-    let exporting = currentDocument.session;
-
-    try {
-      const file = fileForCurrentRevision();
-      if (!file) throw new Error("The current PDF is unavailable.");
-
-      exporting = beginWorkspaceExport(currentDocument.session);
-      replaceSession(exporting);
-
-      const url = URL.createObjectURL(file);
-      const link = window.document.createElement("a");
-      link.href = url;
-      link.download = safeName;
-      window.document.body.appendChild(link);
-      trackAnalytics({ eventName: "workspace_download_started" });
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 0);
-
-      replaceSession(completeWorkspaceExport(exporting));
-      setDownloaded(true);
-      trackAnalytics({ eventName: "workspace_completed" });
-    } catch {
-      try {
-        replaceSession(failWorkspaceExport(exporting));
-      } catch {
-        // The export may have failed before an exporting state existed.
-      }
-      setError("Could not prepare the download. Your PDF is still open in this workspace.");
-    }
+    download(name);
   }
 
   return (
@@ -199,7 +157,7 @@ export function WorkspaceFinish() {
                 value={name}
                 onChange={(event) => {
                   setName(event.target.value);
-                  setDownloaded(false);
+                  resetDownloaded();
                 }}
                 onBlur={() => setName(safeName)}
                 className="mt-2 font-bold normal-case tracking-normal"

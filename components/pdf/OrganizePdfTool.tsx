@@ -6,7 +6,10 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useAnalytics } from "@/components/analytics/AnalyticsProvider";
 import { ContinueWithPdf } from "@/components/pdf/workspace/ContinueWithPdf";
 import { WorkspaceDocumentBinding } from "@/components/pdf/workspace/WorkspaceDocumentBinding";
-import { useWorkspaceDocument } from "@/components/pdf/workspace/WorkspaceDocumentProvider";
+import {
+  useWorkspaceDocument,
+  WorkspaceDraftHistoryBinding,
+} from "@/components/pdf/workspace/WorkspaceDocumentProvider";
 import {
   L2PanelLabel,
   L2PrivacyNote,
@@ -20,6 +23,7 @@ import {
   L2WorkspaceStatus,
   L2WorkspaceToolbar,
   ToolActionBar,
+  useUnifiedWorkspaceChrome,
 } from "@/components/pdf/workspace/ToolWorkspace";
 import { shouldAttemptOnce } from "@/lib/analytics/state";
 import { copyArrayBuffer, toArrayBuffer } from "@/lib/pdf/arrayBuffer";
@@ -194,6 +198,7 @@ function downloadUrl(url: string, fileName: string) {
 }
 
 export default function OrganizePdfTool() {
+  const unifiedChrome = useUnifiedWorkspaceChrome();
   const { availability, track } = useAnalytics();
   const {
     continuationTarget,
@@ -659,9 +664,20 @@ export default function OrganizePdfTool() {
         />
       ) : null}
 
+      <WorkspaceDraftHistoryBinding
+        canUndo={canUndo && !isExporting}
+        canRedo={canRedo && !isExporting}
+        undo={handleUndo}
+        redo={handleRedo}
+      />
+
       <L2WorkspaceToolbar>
-        <L2ToolbarButton onClick={handleUndo} disabled={!canUndo || isExporting}>Undo</L2ToolbarButton>
-        <L2ToolbarButton onClick={handleRedo} disabled={!canRedo || isExporting}>Redo</L2ToolbarButton>
+        {!unifiedChrome ? (
+          <>
+            <L2ToolbarButton onClick={handleUndo} disabled={!canUndo || isExporting}>Undo</L2ToolbarButton>
+            <L2ToolbarButton onClick={handleRedo} disabled={!canRedo || isExporting}>Redo</L2ToolbarButton>
+          </>
+        ) : null}
         {selected.size > 0 ? (
           <>
             <L2ToolbarButton onClick={() => handleRotate("left")}>Rotate selected left</L2ToolbarButton>
@@ -669,7 +685,9 @@ export default function OrganizePdfTool() {
           </>
         ) : null}
         <L2ToolbarButton onClick={resetTool} disabled={isExporting}>Start new</L2ToolbarButton>
-        <span className="ml-auto text-xs font-bold text-[var(--text-subtle)]">{summaryLine}</span>
+        {!unifiedChrome ? (
+          <span className="ml-auto text-xs font-bold text-[var(--text-subtle)]">{summaryLine}</span>
+        ) : null}
       </L2WorkspaceToolbar>
 
       <L2WorkspaceGrid

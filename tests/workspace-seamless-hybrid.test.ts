@@ -86,16 +86,27 @@ test("successful tool results auto-materialize before cross-tool navigation", ()
 
 test("desktop and mobile keep persistent tool navigation after one upload", () => {
   const desktop = read(
-    "components/pdf/workspace/WorkspaceHistoryControls.tsx",
+    "components/pdf/workspace/WorkspaceHeader.tsx",
   );
+  const presentation = read("lib/pdf/workspace/presentation.ts");
   const mobile = read(
     "components/pdf/workspace/WorkspaceMobileNav.tsx",
   );
 
-  for (const label of ["Edit", "Pages", "Sign", "Add", "Compress"]) {
-    assert.match(desktop, new RegExp(`label: "${label}"`));
+  // Unified header primary nav: Edit/Pages/Sign/Add/Finish. Compress
+  // leaves the desktop primary nav but stays in mobile More (below)
+  // and in the continuation targets.
+  for (const label of ["Edit", "Pages", "Sign", "Add", "Compress", "Finish"]) {
+    assert.match(presentation, new RegExp(`label: "${label}"`));
   }
+  assert.match(presentation, /WORKSPACE_HEADER_NAV_AREAS/);
+  assert.doesNotMatch(
+    presentation.match(/WORKSPACE_HEADER_NAV_AREAS[^;]+;/)?.[0] ?? "",
+    /optimize/,
+  );
+  assert.match(desktop, /WORKSPACE_HEADER_NAV/);
   assert.match(desktop, /continueCurrent\(area\)/);
+  assert.match(mobile, /label: "Compress"/);
   assert.match(mobile, /continueCurrent\(area\)/);
   assert.match(mobile, />\s*Finish\s*</);
 });
