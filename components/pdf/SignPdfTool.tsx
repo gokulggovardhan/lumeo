@@ -149,45 +149,53 @@ export default function SignPdfTool() {
   const fileLoadAuthorityRef = useRef(createLatestRequestAuthority());
 
   const [pdf, setPdf] = useState<LoadedPdf | null>(null);
-  const [pageIndex, setPageIndex] = useState(0);
-  // Workspace view-context page preservation (Batch 2): the status bar
-  // and Sign's own pager/thumbnails share one current page. The refs
-  // distinguish a context-driven move (status Prev/Next, returning to
-  // Sign) from a Sign-driven move so the two effects cannot fight.
-  const syncedPageIdRef = useRef<string | null>(null);
-  const contextDrivenPageRef = useRef(false);
-  useEffect(() => {
-    if (!pdf || !viewContext.currentPageId) return;
-    if (syncedPageIdRef.current === viewContext.currentPageId) return;
-    const pageIds = pdf.workspaceDocument.pages
-      .filter((page) => !page.deleted)
-      .map((page) => page.id);
-    const index = pageIds.indexOf(viewContext.currentPageId);
-    if (index < 0) return;
-    syncedPageIdRef.current = viewContext.currentPageId;
-    if (index !== pageIndex) {
-      contextDrivenPageRef.current = true;
-      setPageIndex(index);
-    }
-  }, [pageIndex, pdf, viewContext.currentPageId]);
-  useEffect(() => {
-    if (!pdf) return;
-    const pageIds = pdf.workspaceDocument.pages
-      .filter((page) => !page.deleted)
-      .map((page) => page.id);
-    const pageId = pageIds[pageIndex];
-    if (!pageId) return;
-    if (pageId === viewContext.currentPageId) {
-      syncedPageIdRef.current = pageId;
-      contextDrivenPageRef.current = false;
-      return;
-    }
-    // A context-driven move is still landing in pageIndex; do not
-    // bounce the context back to the page being left.
-    if (contextDrivenPageRef.current) return;
-    syncedPageIdRef.current = pageId;
-    updateViewContext({ currentPageId: pageId });
-  }, [pageIndex, pdf, updateViewContext, viewContext.currentPageId]);
+  // Workspace view-context page preservation (Batch 2), derived during
+  // render with no setState-in-effect sync: the status bar and Sign's
+  // own pager/thumbnails share one current page. A local override is
+  // keyed by document + context page so a preserved page wins on
+  // return to Sign, while Sign pager moves write back to the context.
+  const [pageOverride, setPageOverride] = useState<{
+    documentId: string;
+    contextPageId: string | null;
+    index: number;
+  } | null>(null);
+  const signPageIds = pdf
+    ? pdf.workspaceDocument.pages
+        .filter((page) => !page.deleted)
+        .map((page) => page.id)
+    : [];
+  const contextPageIndex = viewContext.currentPageId
+    ? signPageIds.indexOf(viewContext.currentPageId)
+    : -1;
+  const pageIndex =
+    pdf &&
+    pageOverride?.documentId === pdf.workspaceDocument.id &&
+    pageOverride.contextPageId === viewContext.currentPageId
+      ? Math.min(pageOverride.index, Math.max(0, pdf.pageCount - 1))
+      : contextPageIndex >= 0
+        ? contextPageIndex
+        : 0;
+  const setPageIndex = useCallback(
+    (updater: number | ((current: number) => number)) => {
+      if (!pdf) return;
+      const requested =
+        typeof updater === "function" ? updater(pageIndex) : updater;
+      const index = Math.min(
+        Math.max(0, requested),
+        Math.max(0, pdf.pageCount - 1),
+      );
+      setPageOverride({
+        documentId: pdf.workspaceDocument.id,
+        contextPageId: viewContext.currentPageId,
+        index,
+      });
+      const pageId = signPageIds[index];
+      if (pageId && pageId !== viewContext.currentPageId) {
+        updateViewContext({ currentPageId: pageId });
+      }
+    },
+    [pageIndex, pdf, signPageIds, updateViewContext, viewContext.currentPageId],
+  );
   const [pageImageUrl, setPageImageUrl] = useState("");
   const [pageDisplaySize, setPageDisplaySize] = useState<{ width: number; height: number } | null>(null);
   const [error, setError] = useState("");
