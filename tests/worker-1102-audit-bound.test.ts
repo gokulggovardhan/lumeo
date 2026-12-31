@@ -105,8 +105,13 @@ test("owner-approved bounded edge cache ships, CPU limit unchanged", () => {
     /"public, max-age=0, s-maxage=60, stale-while-revalidate=300"/,
   );
   // Allowlist only: admin/API surfaces are never cacheable paths.
-  assert.doesNotMatch(cache, /"\/admin/);
-  assert.doesNotMatch(cache, /"\/api\/build-info"/);
+  // ("/admin" appears once for purge detection, never as an
+  // allowlist entry — check the allowlist block itself.)
+  const allowlist = cache.slice(
+    cache.indexOf("PUBLIC_HTML_PATHS"),
+    cache.indexOf("const HTML_PATH_SET"),
+  );
+  assert.doesNotMatch(allowlist, /admin|build-info|maintenance/);
   assert.match(cache, /"\/pdf\/merge"/);
   assert.match(cache, /"\/pdf\/split"/);
   assert.match(cache, /"\/api\/public\/announcements"/);
