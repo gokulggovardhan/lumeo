@@ -76,7 +76,7 @@ export function WorkspaceStatusBar() {
             data-workspace-status-page
             className="min-w-20 text-center text-xs font-extrabold text-[var(--text-primary)]"
           >
-            Page {position.index + 1} of {total}
+            Page {position.index + 1} / {total}
           </span>
           <button
             type="button"
