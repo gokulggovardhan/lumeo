@@ -49,3 +49,14 @@ test("mobile Workspace navigation preserves connected-document routing and acces
   assert.match(nav, /event\.key !== "Escape"/);
   assert.match(nav, /moreButtonRef\.current\?\.focus\(\)/);
 });
+
+test("mobile navigation is guard-checked and closes More before the dialog", () => {
+  const nav = read("components/pdf/workspace/WorkspaceMobileNav.tsx");
+  assert.match(nav, /requestWorkspaceAction/);
+  assert.match(nav, /\{ kind: "navigate", fromArea: activeArea, toArea: area \}/);
+  // The More menu closes before the guard is requested, so a confirm
+  // dialog never opens underneath it.
+  assert.ok(
+    nav.indexOf("setOpenPath(null);\n    requestWorkspaceAction") >= 0,
+  );
+});
