@@ -58,6 +58,7 @@ export function WorkspaceHeader() {
   const revision = document.revision;
   const fullDescription = workspaceDocumentDescription(revision);
   const currentArea = workspaceAreaForRoute(pathname);
+  const activeArea = document.session.state.activeArea;
   const downloadState = workspaceHeaderDownloadState({
     pathname,
     draftUnsavedChanges,
@@ -97,7 +98,7 @@ export function WorkspaceHeader() {
     requestWorkspaceAction(
       {
         kind: "navigate",
-        fromArea: currentArea ?? document.session.state.activeArea,
+        fromArea: currentArea ?? activeArea,
         toArea: area,
       },
       () => {
