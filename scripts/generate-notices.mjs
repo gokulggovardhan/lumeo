@@ -63,6 +63,21 @@ const SPECIAL = /(GPL|AGPL|LGPL|MPL|CC-BY|FEEL-FREE)/;
 const platformReason = "optional platform binary; exclusion pending bundle-marker proof, not a distribution finding";
 const isPlatformBinary = (name) => name.startsWith("@img/sharp-") || name.startsWith("lightningcss-");
 
+// NOTICES-A2: the same recorded-reason class, generalised deterministically
+// from lockfile metadata instead of name prefixes. An entry the lockfile
+// marks optional AND constrains by os and/or cpu is a platform binary
+// (e.g. other-platform @esbuild/@next/swc/@rolldown/@cloudflare/workerd
+// variants): excluded with the reason below whether or not it happens to
+// be installed on this runner, so the census is machine-independent.
+// Optional entries with no os/cpu constraint are NOT excluded by this
+// rule, and it is applied only after the missing-licence and unreviewed
+// special-licence checks, so it can never swallow an MPL blocker.
+const optionalPlatformReason = "optional platform-constrained binary (os/cpu in lockfile); exclusion pending bundle-marker proof, not a distribution finding";
+const hasPlatformConstraint = (value) =>
+  (Array.isArray(value) && value.length > 0) || (typeof value === "string" && value.length > 0);
+const isOptionalPlatformBinary = (meta) =>
+  meta.optional === true && (hasPlatformConstraint(meta.os) || hasPlatformConstraint(meta.cpu));
+
 let lock;
 try {
   lock = JSON.parse(readFileSync(join(root, "package-lock.json"), "utf8"));
@@ -149,6 +164,7 @@ for (const [path, meta] of Object.entries(packages)) {
     blockers.push({ kind: "unreviewed-special-licence", ...entry, detail: "needs a reviewed include-with-text or exclude-with-bundle-proof decision" });
     continue;
   }
+  if (isOptionalPlatformBinary(meta)) { excluded.push({ ...entry, reason: optionalPlatformReason }); continue; }
   const dir = join(root, path);
   if (!existsSync(dir)) { blockers.push({ kind: "not-installed", ...entry, detail: "run npm ci first" }); continue; }
   const { texts, oversize } = licenceFiles(dir);
