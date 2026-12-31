@@ -196,23 +196,24 @@ export function nextWorkspaceZoom(
 }
 
 /**
- * Organize grid density from zoom: zooming in makes page cards larger
- * (fewer columns), zooming out makes them smaller (more columns).
- * Fit modes return null so the responsive default grid applies.
+ * Organize grid density from zoom, expressed as a minimum card width
+ * for `repeat(auto-fill, minmax(min(100%, Npx), 1fr))` so the column
+ * count adapts to the grid's actual container width — never the
+ * viewport. (Verifier defect: viewport breakpoints forced 5 columns
+ * into the ~340px panel left between the rail and contextual panel
+ * at 1280px, squeezing cards to ~52px with labels/icons spilling
+ * out.) Zooming in raises the minimum (larger cards, fewer columns),
+ * zooming out lowers it; the floor keeps the page label and action
+ * icons inside the card at every density, and fit modes use the
+ * comfortable default density.
  */
-export function organizeGridColumns(input: {
+export function organizeGridMinCardPx(input: {
   zoom: number;
   fitMode: "fit-page" | "fit-width" | "custom";
-}): number | null {
-  if (input.fitMode !== "custom") return null;
+}): number {
+  if (input.fitMode !== "custom") return 132;
   const zoom = Number.isFinite(input.zoom) ? input.zoom : 1;
-  if (zoom <= 0.6) return 8;
-  if (zoom <= 0.85) return 6;
-  if (zoom <= 1.1) return 5;
-  if (zoom <= 1.4) return 4;
-  if (zoom <= 1.75) return 3;
-  if (zoom <= 2.5) return 2;
-  return 1;
+  return Math.round(Math.min(320, Math.max(118, 132 * zoom)));
 }
 
 /**
