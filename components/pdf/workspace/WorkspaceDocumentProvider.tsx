@@ -216,6 +216,35 @@ export type WorkspaceViewContextValue = {
 const WorkspaceViewContextState =
   createContext<WorkspaceViewContextValue | null>(null);
 
+function workspacePageIdsOf(
+  document: WorkspaceDocumentRuntime,
+): readonly string[] {
+  return document.session.state.document.pages
+    .filter((page) => !page.deleted)
+    .map((page) => page.id);
+}
+
+function effectiveWorkspaceViewContext(
+  stored: {
+    documentId: string | null;
+    pageIds: readonly string[];
+    context: WorkspaceViewContext;
+  },
+  document: WorkspaceDocumentRuntime | null,
+): WorkspaceViewContext {
+  if (!document) return createWorkspaceViewContext();
+  const pageIds = workspacePageIdsOf(document);
+  if (stored.documentId !== document.session.state.document.id) {
+    return createWorkspaceViewContext(pageIds[0] ?? null);
+  }
+  const topologyChanged =
+    stored.pageIds.length !== pageIds.length ||
+    stored.pageIds.some((id, index) => id !== pageIds[index]);
+  return topologyChanged
+    ? reconcileWorkspaceViewContext(stored.context, stored.pageIds, pageIds)
+    : stored.context;
+}
+
 function createId(prefix: string): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
     return `${prefix}:${crypto.randomUUID()}`;
@@ -268,57 +297,44 @@ export function WorkspaceDocumentProvider({
   const [documentHealth, setDocumentHealth] =
     useState<WorkspaceDocumentHealthFacts>({});
   const [draftUnsavedChanges, setDraftUnsavedChanges] = useState(false);
-  const [viewContext, setViewContext] = useState<WorkspaceViewContext>(() =>
-    createWorkspaceViewContext(),
+  // View context is stored with the document identity + page topology
+  // it belongs to and derived during render: a new document resets it,
+  // a topology change (reorder/delete/insert, undo/redo) reconciles it,
+  // and a revision publish of the same document preserves the page.
+  // No setState-in-effect, no storage, no network.
+  const [viewState, setViewState] = useState<{
+    documentId: string | null;
+    pageIds: readonly string[];
+    context: WorkspaceViewContext;
+  }>(() => ({
+    documentId: null,
+    pageIds: [],
+    context: createWorkspaceViewContext(),
+  }));
+  const viewContext = useMemo(
+    () => effectiveWorkspaceViewContext(viewState, document),
+    [document, viewState],
   );
-  const viewDocumentIdRef = useRef<string | null>(null);
-  const viewPageIdsRef = useRef<readonly string[]>([]);
   const updateViewContext = useCallback(
     (patch: Partial<WorkspaceViewContext>) => {
-      setViewContext((current) => updateWorkspaceViewContext(current, patch));
+      setViewState((previous) => {
+        const current = documentRef.current;
+        return {
+          documentId: current?.session.state.document.id ?? null,
+          pageIds: current ? workspacePageIdsOf(current) : [],
+          context: updateWorkspaceViewContext(
+            effectiveWorkspaceViewContext(previous, current),
+            patch,
+          ),
+        };
+      });
     },
     [],
   );
-  // Reset on document identity change (new document / clear), reconcile
-  // on page topology change (reorder/delete/insert, undo/redo). A
-  // revision publish of the same document keeps the preserved page.
-  useEffect(() => {
-    if (!document) {
-      if (viewDocumentIdRef.current !== null) {
-        viewDocumentIdRef.current = null;
-        viewPageIdsRef.current = [];
-        setViewContext(createWorkspaceViewContext());
-      }
-      return;
-    }
-    const documentId = document.session.state.document.id;
-    const pageIds = document.session.state.document.pages
-      .filter((page) => !page.deleted)
-      .map((page) => page.id);
-    if (viewDocumentIdRef.current !== documentId) {
-      viewDocumentIdRef.current = documentId;
-      viewPageIdsRef.current = pageIds;
-      setViewContext(createWorkspaceViewContext(pageIds[0] ?? null));
-      return;
-    }
-    const previousPageIds = viewPageIdsRef.current;
-    const topologyChanged =
-      previousPageIds.length !== pageIds.length ||
-      previousPageIds.some((id, index) => id !== pageIds[index]);
-    if (topologyChanged) {
-      viewPageIdsRef.current = pageIds;
-      setViewContext((current) =>
-        reconcileWorkspaceViewContext(current, previousPageIds, pageIds),
-      );
-    }
-  }, [document]);
   const viewContextValue = useMemo<WorkspaceViewContextValue>(
     () => ({ viewContext, updateViewContext }),
     [updateViewContext, viewContext],
   );
-  const reportDraftUnsavedChanges = useCallback((dirty: boolean) => {
-    setDraftUnsavedChanges(dirty);
-  }, []);
   const documentHealthDocumentIdRef = useRef<string | null>(null);
 
   const commit = useCallback((next: WorkspaceDocumentRuntime | null) => {
