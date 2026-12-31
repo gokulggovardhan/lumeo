@@ -43,9 +43,9 @@ test("pilot route set is exactly the 3 non-protected tools", () => {
   const routes: string[] = [...component.matchAll(/^ {2}"(\/[^"]+)": \{/gm)].map(
     (match) => match[1],
   );
-  assert.deepEqual(routes, PILOT.map((entry) => entry.route));
   assert.ok(!routes.includes("/pdf/merge"));
   assert.ok(!routes.includes("/pdf/split"));
+  assert.deepEqual(routes, PILOT.map((entry) => entry.route));
 });
 
 test("each pilot module stays inside the compact word budget", () => {
