@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAnalytics } from "@/components/analytics/AnalyticsProvider";
 import { sanitizeFileStem } from "@/lib/pdf/sanitizeFileName";
+import { validateFinishPdf } from "@/lib/pdf/workspace/finishValidation";
 import {
   beginWorkspaceExport,
   completeWorkspaceExport,
@@ -15,6 +16,14 @@ import { useWorkspaceDocument } from "./WorkspaceDocumentProvider";
  * by the unified header Download action and Finish "Download PDF" so
  * filename sanitizing, the export session lifecycle, analytics events
  * and error copy can never drift between the two entry points.
+ *
+ * Batch D1: the exact download bytes are re-parsed and verified
+ * against the revision (magic, byte length, page count) BEFORE the
+ * object URL, the click, any analytics or any success claim. A failed
+ * verification starts no download and stamps no success. If the
+ * document or revision changes while verification is in flight, the
+ * attempt aborts silently — no click, no analytics, no outcome on the
+ * new revision.
  */
 export function workspaceDownloadFileName(value: string): string {
   return `${sanitizeFileStem(value.replace(/\.pdf$/i, ""), "lumeo-finished")}.pdf`;
@@ -36,10 +45,28 @@ export function useWorkspaceDownload() {
   const error = outcome.revision === revisionNumber ? outcome.error : "";
   const downloaded =
     outcome.revision === revisionNumber ? outcome.downloaded : false;
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  // Latest document identity for the stale guard: an in-flight
+  // verification must notice undo/redo, a new revision or a cleared
+  // document before it is allowed to click.
+  const latestRef = useRef<{ id: string; revision: number } | null>(null);
+  useEffect(() => {
+    latestRef.current = document
+      ? { id: document.id, revision: document.revision.number }
+      : null;
+  }, [document]);
 
   const download = useCallback(
-    (requestedName?: string): boolean => {
-      if (!document) return false;
+    async (requestedName?: string): Promise<boolean> => {
+      if (!document || busyRef.current) return false;
+      busyRef.current = true;
+      setBusy(true);
+      const capturedId = document.id;
+      const capturedRevision = document.revision.number;
+      const isStale = () =>
+        latestRef.current?.id !== capturedId ||
+        latestRef.current?.revision !== capturedRevision;
       setOutcome((previous) => ({
         revision: revisionNumber,
         error: "",
@@ -56,12 +83,52 @@ export function useWorkspaceDownload() {
       const previousArea = document.session.state.activeArea;
       let exporting = document.session;
 
+      const restoreArea = <
+        T extends { state: { activeArea: typeof previousArea } },
+      >(
+        session: T,
+      ): T =>
+        previousArea === "export"
+          ? session
+          : {
+              ...session,
+              state: { ...session.state, activeArea: previousArea },
+            };
+
       try {
         const file = fileForCurrentRevision();
         if (!file) throw new Error("The current PDF is unavailable.");
 
         exporting = beginWorkspaceExport(document.session);
         replaceSession(exporting);
+
+        // Verify the exact bytes about to be downloaded. Validation
+        // re-parses a copy, so the File stays intact whatever pdf.js
+        // does to the buffer it is handed.
+        const validation = await validateFinishPdf(
+          await file.arrayBuffer(),
+          {
+            byteLength: document.revision.byteLength,
+            pageCount: document.revision.pageCount,
+          },
+        );
+        if (isStale()) {
+          // The workspace moved on while verifying. Abort silently:
+          // no click, no analytics, and no session/outcome stamp on
+          // the new revision (replaceSession would apply the old
+          // export session to whatever revision is current now).
+          return false;
+        }
+        if (!validation.ok) {
+          replaceSession(restoreArea(failWorkspaceExport(exporting)));
+          setOutcome({
+            revision: revisionNumber,
+            error:
+              "Could not verify this PDF, so the download was not started. Your PDF is still open in this workspace.",
+            downloaded: false,
+          });
+          return false;
+        }
 
         const url = URL.createObjectURL(file);
         const link = window.document.createElement("a");
@@ -73,29 +140,14 @@ export function useWorkspaceDownload() {
         link.remove();
         window.setTimeout(() => URL.revokeObjectURL(url), 0);
 
-        const completed = completeWorkspaceExport(exporting);
-        replaceSession(
-          previousArea === "export"
-            ? completed
-            : {
-                ...completed,
-                state: { ...completed.state, activeArea: previousArea },
-              },
-        );
+        replaceSession(restoreArea(completeWorkspaceExport(exporting)));
         setOutcome({ revision: revisionNumber, error: "", downloaded: true });
         trackAnalytics({ eventName: "workspace_completed" });
         return true;
       } catch {
+        if (isStale()) return false;
         try {
-          const failed = failWorkspaceExport(exporting);
-          replaceSession(
-            previousArea === "export"
-              ? failed
-              : {
-                  ...failed,
-                  state: { ...failed.state, activeArea: previousArea },
-                },
-          );
+          replaceSession(restoreArea(failWorkspaceExport(exporting)));
         } catch {
           // The export may have failed before an exporting state existed.
         }
@@ -107,6 +159,9 @@ export function useWorkspaceDownload() {
             previous.revision === revisionNumber ? previous.downloaded : false,
         }));
         return false;
+      } finally {
+        busyRef.current = false;
+        setBusy(false);
       }
     },
     [document, fileForCurrentRevision, replaceSession, revisionNumber, trackAnalytics],
@@ -117,5 +172,5 @@ export function useWorkspaceDownload() {
     [],
   );
 
-  return { download, error, downloaded, resetDownloaded };
+  return { download, error, downloaded, resetDownloaded, busy };
 }
