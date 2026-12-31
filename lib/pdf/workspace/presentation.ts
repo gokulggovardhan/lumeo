@@ -131,3 +131,125 @@ export function workspaceHeaderDownloadState(input: {
   }
   return { hidden: false, disabled: false, reason: null };
 }
+
+/**
+ * Batch A desktop shell boundary. The thumbnails rail and right
+ * contextual panel render only on workspace status routes (never Merge,
+ * Split, creator/standalone or Finish, which has no page canvas). The
+ * rail additionally stays off Edit, whose own page sidebar is the rail
+ * there — mounting both would duplicate the same control. Both are
+ * desktop-only (mounted at lg and up by WorkspaceShell); mobile keeps
+ * the existing bottom navigation until the Batch B sheets.
+ */
+export const WORKSPACE_PANEL_ROUTES: readonly string[] =
+  WORKSPACE_STATUS_ROUTES;
+
+export const WORKSPACE_RAIL_ROUTES: readonly string[] =
+  WORKSPACE_STATUS_ROUTES.filter((route) => route !== "/pdf/edit");
+
+export function isWorkspacePanelRoute(pathname: string | null): boolean {
+  return pathname !== null && WORKSPACE_PANEL_ROUTES.includes(pathname);
+}
+
+export function isWorkspaceRailRoute(pathname: string | null): boolean {
+  return pathname !== null && WORKSPACE_RAIL_ROUTES.includes(pathname);
+}
+
+/**
+ * Routes whose canvas genuinely consumes the shared view-context zoom
+ * in Batch A: Edit (stage width + re-raster), Pages/Organize (grid card
+ * size) and Sign (stage width inside a scrollable frame). Every other
+ * workspace route keeps the truthful read-only view chip — zoom/fit
+ * controls are never shown where nothing would move.
+ */
+export const WORKSPACE_ZOOM_ROUTES: readonly string[] = [
+  "/pdf/edit",
+  "/pdf/organize",
+  "/pdf/sign",
+];
+
+export function isWorkspaceZoomRoute(pathname: string | null): boolean {
+  return pathname !== null && WORKSPACE_ZOOM_ROUTES.includes(pathname);
+}
+
+/** Discrete zoom stops for the status-bar controls (50%–400%). */
+export const WORKSPACE_ZOOM_STEPS: readonly number[] = [
+  0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4,
+];
+
+/**
+ * Next zoom stop in a direction, or null at the ends. A continuous
+ * zoom (Edit pinch/slider) snaps to the nearest stop beyond it.
+ */
+export function nextWorkspaceZoom(
+  zoom: number,
+  direction: "in" | "out",
+): number | null {
+  const current = Number.isFinite(zoom) ? zoom : 1;
+  if (direction === "in") {
+    return WORKSPACE_ZOOM_STEPS.find((step) => step > current + 0.001) ?? null;
+  }
+  const below = WORKSPACE_ZOOM_STEPS.filter(
+    (step) => step < current - 0.001,
+  );
+  return below.length > 0 ? below[below.length - 1] : null;
+}
+
+/**
+ * Organize grid density from zoom: zooming in makes page cards larger
+ * (fewer columns), zooming out makes them smaller (more columns).
+ * Fit modes return null so the responsive default grid applies.
+ */
+export function organizeGridColumns(input: {
+  zoom: number;
+  fitMode: "fit-page" | "fit-width" | "custom";
+}): number | null {
+  if (input.fitMode !== "custom") return null;
+  const zoom = Number.isFinite(input.zoom) ? input.zoom : 1;
+  if (zoom <= 0.6) return 8;
+  if (zoom <= 0.85) return 6;
+  if (zoom <= 1.1) return 5;
+  if (zoom <= 1.4) return 4;
+  if (zoom <= 1.75) return 3;
+  if (zoom <= 2.5) return 2;
+  return 1;
+}
+
+/**
+ * Sign stage width as a percentage of its frame. Fit width fills the
+ * frame; fit page also respects the frame height cap via the page
+ * aspect ratio; custom zoom scales the fit-width size and the frame
+ * scrolls. Placed elements are percentage-positioned, so they track
+ * the stage at every zoom without coordinate changes.
+ */
+export function signStageWidthPercent(input: {
+  zoom: number;
+  fitMode: "fit-page" | "fit-width" | "custom";
+  pageAspectRatio: number;
+  frameHeightPx?: number;
+  frameWidthPx?: number;
+}): number {
+  if (input.fitMode === "fit-width") return 100;
+  if (input.fitMode === "custom") {
+    const zoom = Number.isFinite(input.zoom) ? input.zoom : 1;
+    return Math.min(400, Math.max(25, zoom * 100));
+  }
+  const aspect =
+    Number.isFinite(input.pageAspectRatio) && input.pageAspectRatio > 0
+      ? input.pageAspectRatio
+      : 0.75;
+  const frameHeight = input.frameHeightPx ?? 512;
+  const frameWidth = input.frameWidthPx ?? 0;
+  if (!(frameWidth > 0)) return 100;
+  const fitWidthPx = Math.min(frameWidth, frameHeight * aspect);
+  return Math.min(100, Math.max(10, (fitWidthPx / frameWidth) * 100));
+}
+
+/**
+ * Fit page is a distinct, consumed mode only on Sign, whose stage has
+ * a height-capped frame. Edit and Pages consume fit width + custom
+ * zoom; offering Fit page there would be a fake control.
+ */
+export function isWorkspaceFitPageRoute(pathname: string | null): boolean {
+  return pathname === "/pdf/sign";
+}
