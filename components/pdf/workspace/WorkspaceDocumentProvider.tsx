@@ -780,10 +780,23 @@ export function WorkspaceDraftHistoryBinding({
   redo,
 }: WorkspaceDraftHistory) {
   const { registerDraftHistory } = useWorkspaceDocument();
+  // Tool undo/redo callbacks change identity every render; registering
+  // them directly would set provider state on every render and loop.
+  // Keep the latest callbacks in a ref and re-register only when the
+  // availability booleans actually change.
+  const handlerRef = useRef({ undo, redo });
   useEffect(() => {
-    registerDraftHistory({ canUndo, canRedo, undo, redo });
+    handlerRef.current = { undo, redo };
+  }, [redo, undo]);
+  useEffect(() => {
+    registerDraftHistory({
+      canUndo,
+      canRedo,
+      undo: () => handlerRef.current.undo(),
+      redo: () => handlerRef.current.redo(),
+    });
     return () => registerDraftHistory(null);
-  }, [canRedo, canUndo, redo, registerDraftHistory, undo]);
+  }, [canRedo, canUndo, registerDraftHistory]);
   return null;
 }
 
