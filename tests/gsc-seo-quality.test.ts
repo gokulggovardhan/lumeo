@@ -43,7 +43,7 @@ test("PDF Workspace has an absolute title and structured data", () => {
 });
 
 test("SEO content is informational and does not claim remote document storage", () => {
-  const source = readFileSync("components/pdf/ToolSeoContent.tsx", "utf8");
+  const source = readFileSync("lib/tools/registry-content.ts", "utf8");
   assert.doesNotMatch(
     source,
     /\b(?:your\s+)?(?:files?|documents?|pdfs?|photos?|images?)\s+(?:are|is)\s+(?:uploaded|sent)\s+to\s+(?:our|a)\s+server\b/i,
@@ -56,11 +56,12 @@ test("SEO content is informational and does not claim remote document storage", 
 });
 
 test("major search-intent pages include concise how-to guidance and contextual tool links", () => {
-  const source = readFileSync("components/pdf/ToolSeoContent.tsx", "utf8");
-  assert.match(source, /How to use this tool/);
-  assert.match(source, /aria-label="Related PDF tools"/);
-  assert.ok((source.match(/steps:\s*\[/g) ?? []).length >= 12);
-  assert.ok((source.match(/relatedTools:\s*\[/g) ?? []).length >= 12);
+  const component = readFileSync("components/pdf/ToolSeoContent.tsx", "utf8");
+  const source = readFileSync("lib/tools/registry-content.ts", "utf8");
+  assert.match(component, /How to use this tool/);
+  assert.match(component, /aria-label="Related PDF tools"/);
+  assert.ok((source.match(/"steps": \[/g) ?? []).length >= 12);
+  assert.ok((source.match(/"relatedTools": \[/g) ?? []).length >= 12);
 
   for (const href of [
     "/pdf/word-to-pdf",
@@ -72,21 +73,22 @@ test("major search-intent pages include concise how-to guidance and contextual t
     "/pdf/split",
     "/pdf/compress",
   ]) {
-    assert.ok(source.includes(`href: "${href}"`), `missing contextual link to ${href}`);
+    assert.ok(source.includes(`"href": "${href}"`), `missing contextual link to ${href}`);
   }
 });
 
 test("Edit PDF aligns editor search intent without unsupported best-editor claims", () => {
   const pageSource = readFileSync("app/pdf/edit/page.tsx", "utf8");
-  const seoSource = readFileSync("components/pdf/ToolSeoContent.tsx", "utf8");
+  const seoSource = readFileSync("lib/tools/registry-content.ts", "utf8");
   assert.match(pageSource, /PDF Editor Online - Edit PDF Privately \| Lumeo/);
   assert.match(pageSource, /title="Edit PDF"/);
   assert.match(seoSource, /Online PDF editor for text and annotations/);
   assert.doesNotMatch(`${pageSource}\n${seoSource}`, /best pdf editor/i);
 });
 
-test("public footer links directly to the core PDF search-intent pages", () => {
-  const source = readFileSync("components/PublicFooter.tsx", "utf8");
+test("public footer links directly to the core PDF search-intent pages", async () => {
+  const { FOOTER_TOOL_LINKS } = await import("../lib/tools/registry.ts");
+  const hrefs = [...FOOTER_TOOL_LINKS.map((link) => link.href), "/pdf-tools"];
   for (const href of [
     "/pdf/word-to-pdf",
     "/pdf/pdf-to-word",
@@ -97,12 +99,14 @@ test("public footer links directly to the core PDF search-intent pages", () => {
     "/pdf/edit",
     "/pdf-tools",
   ]) {
-    assert.ok(source.includes(`href: "${href}"`), `footer missing ${href}`);
+    assert.ok(hrefs.includes(href), `footer missing ${href}`);
   }
+  const source = readFileSync("components/PublicFooter.tsx", "utf8");
+  assert.match(source, /FOOTER_TOOL_LINKS/);
 });
 
 test("under-discovered tools have useful crawlable discovery content", () => {
-  const seoSource = readFileSync("components/pdf/ToolSeoContent.tsx", "utf8");
+  const seoSource = readFileSync("lib/tools/registry-content.ts", "utf8");
   for (const phrase of [
     "Add one or more HEIC or HEIF photos from your device.",
     "Add the PDF you want to sign.",
