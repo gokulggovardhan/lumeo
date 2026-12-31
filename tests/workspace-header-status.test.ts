@@ -103,7 +103,7 @@ test("header Download is hidden on Finish and disabled while a draft is unsaved"
   );
   const header = read("components/pdf/workspace/WorkspaceHeader.tsx");
   assert.match(header, /aria-label="Download current PDF revision"/);
-  assert.match(header, /disabled=\{downloadState\.disabled\}/);
+  assert.match(header, /disabled=\{downloadState\.disabled \|\| downloadBusy\}/);
   assert.match(header, /useWorkspaceDownload/);
   // Exactly one primary "Download PDF" remains, on Finish.
   const finish = read("components/pdf/workspace/WorkspaceFinish.tsx");
@@ -245,4 +245,15 @@ test("mobile identity owns its row and legacy chrome never duplicates the unifie
   ]) {
     assert.doesNotMatch(read(tool), /useUnifiedWorkspaceChrome/, tool);
   }
+});
+
+test("Batch D1: header Download shows the verifying busy state and cannot double-fire", () => {
+  const header = read("components/pdf/workspace/WorkspaceHeader.tsx");
+  const hook = read("components/pdf/workspace/useWorkspaceDownload.ts");
+  assert.match(header, /busy: downloadBusy/);
+  assert.match(header, /aria-busy=\{downloadBusy \|\| undefined\}/);
+  assert.match(header, /downloadBusy \? "Verifying…" : "Download"/);
+  assert.match(header, /onClick=\{\(\) => void download\(\)\}/);
+  // The hook itself refuses a second concurrent attempt.
+  assert.match(hook, /if \(!document \|\| busyRef\.current\) return false;/);
 });
