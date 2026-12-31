@@ -27,7 +27,10 @@ import type { PDFDocument, PDFDict } from "pdf-lib";
 import { useAnalytics } from "@/components/analytics/AnalyticsProvider";
 import { ContinueWithPdf } from "@/components/pdf/workspace/ContinueWithPdf";
 import { WorkspaceDocumentBinding } from "@/components/pdf/workspace/WorkspaceDocumentBinding";
-import { useWorkspaceDocument } from "@/components/pdf/workspace/WorkspaceDocumentProvider";
+import {
+  useWorkspaceDocument,
+  useWorkspaceViewContext,
+} from "@/components/pdf/workspace/WorkspaceDocumentProvider";
 import {
   L2PrivacyNote,
   L2ToolbarButton,
@@ -652,6 +655,7 @@ export default function EditPdfTool({ initialFile = null }: { initialFile?: File
     takeContinuation,
     reportDocumentHealth,
   } = useWorkspaceDocument();
+  const { viewContext, updateViewContext } = useWorkspaceViewContext();
   const workspaceSourceSequenceRef = useRef(1);
 
   // Phase 9.2: split from a single `pdf` state so its `.bytes` can be a pure
@@ -1306,7 +1310,29 @@ export default function EditPdfTool({ initialFile = null }: { initialFile?: File
   const [privacyShieldMatches, setPrivacyShieldMatches] = useState<Array<PrivacyShieldMatch<DetectedTextRun>>>([]);
   const [inkColor, setInkColor] = useState("#12141a");
   const [inkStrokeWidth, setInkStrokeWidth] = useState(3);
-  const [zoom, setZoom] = useState(1);
+  // Zoom is the shared workspace view-context zoom (Batch A): the
+  // status-bar controls, Edit's own island/shortcuts/pinch and other
+  // areas all read and write one value, clamped to Edit's supported
+  // range. Fit modes display at 100% (fit width); any explicit zoom
+  // becomes custom. No local zoom state to drift from the status bar.
+  const zoom =
+    viewContext.fitMode === "custom"
+      ? Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, viewContext.zoom))
+      : 1;
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  const setZoom = useCallback(
+    (updater: number | ((current: number) => number)) => {
+      const requested =
+        typeof updater === "function" ? updater(zoomRef.current) : updater;
+      const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, requested));
+      updateViewContext({
+        zoom: next,
+        fitMode: next === 1 ? "fit-width" : "custom",
+      });
+    },
+    [updateViewContext],
+  );
 
   const [downloadName, setDownloadName] = useState("lumeo-edited.pdf");
   const [outputName, setOutputName] = useState("lumeo-edited.pdf");
