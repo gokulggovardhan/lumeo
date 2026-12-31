@@ -170,7 +170,8 @@ test("view context is a separate provider context and Sign is the wired consumer
 
   const sign = read("components/pdf/SignPdfTool.tsx");
   assert.match(sign, /useWorkspaceViewContext/);
-  assert.match(sign, /contextDrivenPageRef/);
+  assert.match(sign, /pageOverride/);
+  assert.doesNotMatch(sign, /contextDrivenPageRef/);
   assert.match(sign, /updateViewContext\(\{ currentPageId: pageId \}\)/);
   // Sign keeps its deliberate no-zoom decision in this batch.
   assert.match(sign, /Deliberately not built or since removed: zoom/);
