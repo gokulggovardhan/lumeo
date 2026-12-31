@@ -43,6 +43,7 @@ export function WorkspaceHeader() {
   const downloadReasonId = useId();
   const {
     document,
+    draftHistory,
     globalHistory,
     draftUnsavedChanges,
     undoWorkspace,
@@ -67,6 +68,17 @@ export function WorkspaceHeader() {
   );
 
   function moveHistory(direction: "undo" | "redo") {
+    // Draft history first: an unsaved page/sign/watermark change is the
+    // newest action, so the one visible Undo/Redo must revert that
+    // before stepping between saved workspace revisions.
+    if (direction === "undo" && draftHistory?.canUndo) {
+      draftHistory.undo();
+      return;
+    }
+    if (direction === "redo" && draftHistory?.canRedo) {
+      draftHistory.redo();
+      return;
+    }
     const restored =
       direction === "undo" ? undoWorkspace() : redoWorkspace();
     if (!restored) return;
@@ -93,7 +105,7 @@ export function WorkspaceHeader() {
         {fullDescription}
       </p>
       <div className="aura-glass-thin relative flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2 rounded-[var(--radius-xl)] border border-[var(--border-hairline)] px-3 py-2 shadow-[var(--v2-elevation-1)]">
-        <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none sm:basis-56">
+        <div className="flex min-w-0 basis-full items-center gap-2 sm:flex-none sm:basis-56">
           <span
             aria-hidden="true"
             className="shrink-0 rounded-[var(--radius-sm)] bg-[var(--surface-raised)] px-2 py-1 text-[10px] font-black text-[var(--text-secondary)]"
@@ -137,7 +149,7 @@ export function WorkspaceHeader() {
             size="md"
             aria-label="Revert workspace revision"
             onClick={() => moveHistory("undo")}
-            disabled={!globalHistory.connected || !globalHistory.canUndo}
+            disabled={!draftHistory?.canUndo && (!globalHistory.connected || !globalHistory.canUndo)}
           >
             Undo
           </AuraButton>
@@ -147,7 +159,7 @@ export function WorkspaceHeader() {
             size="md"
             aria-label="Restore workspace revision"
             onClick={() => moveHistory("redo")}
-            disabled={!globalHistory.connected || !globalHistory.canRedo}
+            disabled={!draftHistory?.canRedo && (!globalHistory.connected || !globalHistory.canRedo)}
           >
             Redo
           </AuraButton>
