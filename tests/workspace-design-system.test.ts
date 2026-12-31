@@ -11,7 +11,7 @@ test("shared Workspace actions use Aura primitives instead of bespoke button sys
     "components/pdf/workspace/ContinueWithPdf.tsx",
   );
   const history = read(
-    "components/pdf/workspace/WorkspaceHistoryControls.tsx",
+    "components/pdf/workspace/WorkspaceHeader.tsx",
   );
   const health = read(
     "components/pdf/workspace/WorkspaceDocumentHealth.tsx",
