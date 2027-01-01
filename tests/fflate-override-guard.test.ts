@@ -33,7 +33,7 @@ test("ws override and js-yaml stay at patched versions", () => {
   // Every installed ws copy must be the patched version, wherever npm
   // dedupes it (the @cloudflare/vite-plugin 1.72 tree dedupes ws to the
   // single root copy; fixed nested paths would false-fail on dedupe).
-  const wsCopies = Object.entries(lock.packages).filter(([path]) =>
+  const wsCopies = (Object.entries(lock.packages) as [string, { version: string }][]).filter(([path]) =>
     path.endsWith("node_modules/ws"),
   );
   assert.ok(wsCopies.length >= 1, "at least one ws copy installed");
@@ -52,7 +52,7 @@ test("no vulnerable undici copy remains after vite-plugin update", () => {
   const pkg = readJson("package.json");
   assert.equal(pkg.devDependencies["@cloudflare/vite-plugin"], "^1.72.4");
   const lock = readJson("package-lock.json");
-  const undiciCopies = Object.entries(lock.packages).filter(([path]) =>
+  const undiciCopies = (Object.entries(lock.packages) as [string, { version: string }][]).filter(([path]) =>
     path.endsWith("node_modules/undici"),
   );
   assert.ok(undiciCopies.length >= 1, "at least one undici copy installed");
