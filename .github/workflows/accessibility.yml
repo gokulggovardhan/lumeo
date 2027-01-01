@@ -2,6 +2,10 @@ name: Accessibility Automation
 
 on:
   pull_request:
+    # Mail reduction: heavy gate runs on ready PRs only (job if below);
+    # draft pushes get core Lumeo CI Validate only. ready_for_review
+    # re-triggers this gate at the exact head before merge.
+    types: [opened, synchronize, reopened, ready_for_review]
     branches:
       - main
     paths:
@@ -29,6 +33,7 @@ concurrency:
 
 jobs:
   axe:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     name: axe WCAG + keyboard checks
     runs-on: ubuntu-latest
     timeout-minutes: 40

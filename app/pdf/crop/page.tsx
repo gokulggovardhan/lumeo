@@ -6,7 +6,7 @@ import { ToolMaintenanceNotice } from "@/components/pdf/ToolMaintenanceNotice";
 import { getToolBlockedState } from "@/lib/tools/tool-status";
 import { withSeoOverride } from "@/lib/public-site/seo";
 import { buildBreadcrumbSchema, buildSoftwareApplicationSchema } from "@/lib/public-site/schema";
-import { ToolSeoContent } from "@/components/pdf/ToolSeoContent";
+import { CompactToolModule } from "@/components/pdf/CompactToolModule";
 
 const CropPdfTool = dynamic(() => import("@/components/pdf/CropPdfTool"), {
   loading: () => <ToolWorkspaceLoading />,
@@ -65,7 +65,7 @@ export default async function CropPdfPage() {
 
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(softwareSchema) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }} />
-      <ToolSeoContent route="/pdf/crop" />
+      <CompactToolModule route="/pdf/crop" />
     </PublicCatalogPageShell>
   );
 }

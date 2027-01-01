@@ -2,22 +2,18 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useAnalytics } from "@/components/analytics/AnalyticsProvider";
 import { AuraButton, AuraInput, AuraStatus } from "@/components/ui/Aura";
-import { sanitizeFileStem } from "@/lib/pdf/sanitizeFileName";
-import {
-  beginWorkspaceExport,
-  completeWorkspaceExport,
-  failWorkspaceExport,
-} from "@/lib/pdf/workspace/session";
+import { measuredFinishReduction } from "@/lib/pdf/workspace/finishValidation";
 import { visibleWorkspaceHistory } from "@/lib/pdf/workspace/presentation";
 import { useWorkspaceDocument } from "./WorkspaceDocumentProvider";
+import {
+  useWorkspaceDownload,
+  workspaceDownloadFileName,
+} from "./useWorkspaceDownload";
+import { WorkspaceFinishPreview } from "./WorkspaceFinishPreview";
 import { WorkspaceJourney } from "./WorkspaceJourney";
+import { WorkspaceSecondaryExports } from "./WorkspaceSecondaryExports";
 import { WorkspaceFlowCreator } from "./WorkspaceFlowCreator";
-
-function outputName(value: string): string {
-  return `${sanitizeFileStem(value.replace(/\.pdf$/i, ""), "lumeo-finished")}.pdf`;
-}
 
 function formatBytes(value: number): string {
   if (value < 1024 * 1024) return `${Math.max(1, Math.round(value / 1024))} KB`;
@@ -36,19 +32,15 @@ function changeSummaries(
 
 export function WorkspaceFinish() {
   const router = useRouter();
-  const { track: trackAnalytics } = useAnalytics();
-  const {
-    document,
-    fileForCurrentRevision,
-    replaceSession,
-    continueCurrent,
-    clearDocument,
-  } = useWorkspaceDocument();
+  const { document, continueCurrent, clearDocument, requestWorkspaceAction } =
+    useWorkspaceDocument();
+  const { download, error, downloaded, resetDownloaded, busy } =
+    useWorkspaceDownload();
   const [name, setName] = useState(() =>
-    outputName(document?.revision.fileName ?? "lumeo-finished.pdf"),
+    workspaceDownloadFileName(
+      document?.revision.fileName ?? "lumeo-finished.pdf",
+    ),
   );
-  const [error, setError] = useState("");
-  const [downloaded, setDownloaded] = useState(false);
 
   const changes = useMemo(() => {
     if (!document) return [];
@@ -58,6 +50,18 @@ export function WorkspaceFinish() {
         document.session.state.historyCursor,
         12,
       ),
+    );
+  }, [document]);
+
+  // Measured only: shown solely while the applied Compress output is
+  // still exactly this revision (see measuredFinishReduction). Origin
+  // size is never presented as savings.
+  const reduction = useMemo(() => {
+    if (!document) return null;
+    return measuredFinishReduction(
+      document.session.history.operations,
+      document.session.state.historyCursor,
+      document.revision.byteLength,
     );
   }, [document]);
 
@@ -93,51 +97,29 @@ export function WorkspaceFinish() {
   }
 
   const currentDocument = document;
-  const safeName = outputName(name);
+  const safeName = workspaceDownloadFileName(name);
   const pageLabel = `${currentDocument.revision.pageCount} ${currentDocument.revision.pageCount === 1 ? "page" : "pages"}`;
 
   function moveToCompress() {
-    if (!continueCurrent("optimize")) return;
-    router.push("/pdf/compress");
+    requestWorkspaceAction(
+      { kind: "navigate", fromArea: "export", toArea: "optimize" },
+      () => {
+        if (!continueCurrent("optimize")) return;
+        router.push("/pdf/compress");
+      },
+    );
   }
 
   function startAnotherPdf() {
-    clearDocument();
-    router.push("/pdf");
+    // Undownloaded committed work must never be cleared silently.
+    requestWorkspaceAction({ kind: "clear-document" }, () => {
+      clearDocument();
+      router.push("/pdf");
+    });
   }
 
   function downloadPdf() {
-    setError("");
-    let exporting = currentDocument.session;
-
-    try {
-      const file = fileForCurrentRevision();
-      if (!file) throw new Error("The current PDF is unavailable.");
-
-      exporting = beginWorkspaceExport(currentDocument.session);
-      replaceSession(exporting);
-
-      const url = URL.createObjectURL(file);
-      const link = window.document.createElement("a");
-      link.href = url;
-      link.download = safeName;
-      window.document.body.appendChild(link);
-      trackAnalytics({ eventName: "workspace_download_started" });
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 0);
-
-      replaceSession(completeWorkspaceExport(exporting));
-      setDownloaded(true);
-      trackAnalytics({ eventName: "workspace_completed" });
-    } catch {
-      try {
-        replaceSession(failWorkspaceExport(exporting));
-      } catch {
-        // The export may have failed before an exporting state existed.
-      }
-      setError("Could not prepare the download. Your PDF is still open in this workspace.");
-    }
+    void download(name);
   }
 
   return (
@@ -164,7 +146,9 @@ export function WorkspaceFinish() {
 
         <WorkspaceJourney stage="finish" />
 
-        <div className="grid gap-5 pt-5 md:grid-cols-[minmax(0,1fr)_minmax(260px,0.75fr)]">
+        <div className="grid gap-5 pt-5 md:grid-cols-[220px_minmax(0,1fr)]">
+          <WorkspaceFinishPreview />
+          <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(260px,0.75fr)]">
           <div>
             <h3 className="text-sm font-extrabold text-[var(--text-primary)]">
               Changes in this PDF
@@ -199,7 +183,7 @@ export function WorkspaceFinish() {
                 value={name}
                 onChange={(event) => {
                   setName(event.target.value);
-                  setDownloaded(false);
+                  resetDownloaded();
                 }}
                 onBlur={() => setName(safeName)}
                 className="mt-2 font-bold normal-case tracking-normal"
@@ -219,9 +203,21 @@ export function WorkspaceFinish() {
             <p className="mt-2 text-xs leading-5 text-[var(--text-secondary)]">
               Optional. This opens the existing Compress tool with the same PDF.
             </p>
+            {reduction ? (
+              <p
+                data-workspace-finish-reduction
+                className="mt-3 text-xs font-semibold leading-5 text-[var(--atelier-sage-300)]"
+              >
+                Compressed from {formatBytes(reduction.originalBytes)} to{" "}
+                {formatBytes(reduction.outputBytes)} (−{reduction.percent}%)
+              </p>
+            ) : null}
+          </div>
           </div>
         </div>
       </div>
+
+      <WorkspaceSecondaryExports name={name} />
 
       <WorkspaceFlowCreator
         key={`${currentDocument.id}:${currentDocument.revision.number}:${currentDocument.session.history.cursor}`}
@@ -240,14 +236,17 @@ export function WorkspaceFinish() {
           variant="primary"
           size="lg"
           onClick={downloadPdf}
+          disabled={busy}
+          aria-busy={busy || undefined}
+          loading={busy}
           className="w-full"
         >
-          Download PDF
+          {busy ? "Verifying…" : "Download PDF"}
         </AuraButton>
         {downloaded ? (
           <div className="mt-2 flex flex-col items-center gap-2 sm:flex-row sm:justify-center">
             <p className="text-center text-xs font-semibold text-[var(--atelier-sage-300)]">
-              Download prepared. Your workspace stays open.
+              Verified — download prepared. Your workspace stays open.
             </p>
             <button
               type="button"

@@ -6,7 +6,7 @@ import { getToolBlockedState } from "@/lib/tools/tool-status";
 import { ToolMaintenanceNotice } from "@/components/pdf/ToolMaintenanceNotice";
 import { withSeoOverride } from "@/lib/public-site/seo";
 import { buildBreadcrumbSchema, buildSoftwareApplicationSchema } from "@/lib/public-site/schema";
-import { ToolSeoContent } from "@/components/pdf/ToolSeoContent";
+import { CompactToolModule } from "@/components/pdf/CompactToolModule";
 
 const softwareSchema = buildSoftwareApplicationSchema({
   name: "Lumeo HEIC to JPEG",
@@ -16,7 +16,6 @@ const softwareSchema = buildSoftwareApplicationSchema({
   featureList: [
     "Batch HEIC and HEIF conversion",
     "High-quality JPEG output",
-    "Companion-file inspection",
     "No photo upload",
   ],
 });
@@ -59,7 +58,7 @@ export default async function HeicToJpegPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
       />
-      <ToolSeoContent route="/heic-to-jpeg" />
+      <CompactToolModule route="/heic-to-jpeg" />
     </PublicCatalogPageShell>
   );
 }

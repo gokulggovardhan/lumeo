@@ -1002,9 +1002,9 @@ test("Organize projects page history and verified export into Workspace state", 
   await expect(workspace).toHaveAttribute("data-workspace-lifecycle", "modified");
   await expect(workspace).toHaveAttribute("data-workspace-operation-count", "1");
 
-  await page.getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("button", { name: "Revert workspace revision" }).click();
   await expect(workspace).toHaveAttribute("data-workspace-lifecycle", "ready");
-  await page.getByRole("button", { name: "Redo" }).click();
+  await page.getByRole("button", { name: "Restore workspace revision" }).click();
   await expect(workspace).toHaveAttribute("data-workspace-lifecycle", "modified");
 
   await page.getByRole("button", { name: "Save organized PDF" }).click();

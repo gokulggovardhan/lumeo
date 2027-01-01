@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useAnalytics } from "@/components/analytics/AnalyticsProvider";
 import {
   L2PanelLabel,
@@ -16,7 +15,10 @@ import {
   ToolActionBar,
 } from "@/components/pdf/workspace/ToolWorkspace";
 import { shouldAttemptOnce } from "@/lib/analytics/state";
-import { openPdfJsDocument, withPageTimeout } from "@/lib/pdf/pdfjs";
+import {
+  extractPdfText,
+  isEncryptedPdfError,
+} from "@/lib/pdf/extractTextEngine";
 import { sanitizeFileStem } from "@/lib/pdf/sanitizeFileName";
 import { recordRecentFile } from "@/lib/recent-files";
 import {
@@ -24,16 +26,12 @@ import {
   buildJsonFromEntries,
   buildTxtFromEntries,
   isEffectivelyEmpty,
-  joinTextItems,
   parsePageRange,
   selectPageEntries,
 } from "@/lib/pdf/textExtraction";
 import { checkPdfFileSize, hasPdfMagicBytes, isPdfNamedFile } from "@/lib/pdf/uploadValidation";
 
 type ExportFormat = "txt" | "json" | "csv";
-
-const PAGE_EXTRACT_TIMEOUT_MS = 15_000;
-const UNREADABLE_PAGE_TEXT = "[This page could not be read -- it may use an unsupported encoding or a damaged content stream.]";
 
 const FORMAT_EXTENSION: Record<ExportFormat, string> = { txt: "txt", json: "json", csv: "csv" };
 const FORMAT_MIME: Record<ExportFormat, string> = {
@@ -112,23 +110,10 @@ export default function ExtractTextTool() {
         return;
       }
 
-      const doc = await openPdfJsDocument(bytes);
-      const texts: string[] = [];
-      // Each page is isolated: a malformed content stream or unsupported
-      // encoding on one page (real-world corrupt/hand-crafted PDFs) fails or
-      // hangs that page alone -- the rest of the document still extracts
-      // instead of the whole operation dying on one bad page.
-      for (let pageNumber = 1; pageNumber <= doc.numPages; pageNumber += 1) {
-        try {
-          const page = await withPageTimeout(doc.getPage(pageNumber), pageNumber, PAGE_EXTRACT_TIMEOUT_MS, "load");
-          const content = await withPageTimeout(page.getTextContent(), pageNumber, PAGE_EXTRACT_TIMEOUT_MS, "extract text from");
-          texts.push(joinTextItems(content.items as Array<{ str: string }>));
-        } catch {
-          texts.push(UNREADABLE_PAGE_TEXT);
-        }
-        await new Promise((resolve) => setTimeout(resolve, 0));
-      }
-      await (doc as PDFDocumentProxy & { destroy?: () => Promise<void> | void }).destroy?.();
+      // Shared engine (lib/pdf/extractTextEngine.ts): each page is
+      // isolated, so a malformed page fails alone with marker text
+      // instead of the whole extraction dying on one bad page.
+      const { pageTexts: texts } = await extractPdfText(bytes);
 
       setFileName(file.name);
       setPageTexts(texts);
@@ -140,10 +125,9 @@ export default function ExtractTextTool() {
       });
       recordRecentFile({ tool: "extract-text", filename: file.name, fileSize: file.size, pageCount: texts.length });
     } catch (extractError) {
-      const message =
-        extractError instanceof Error && /password|encrypt/i.test(extractError.message)
-          ? "This file appears to be password-protected or encrypted."
-          : "This file could not be read. It may be damaged or password-protected.";
+      const message = isEncryptedPdfError(extractError)
+        ? "This file appears to be password-protected or encrypted."
+        : "This file could not be read. It may be damaged or password-protected.";
       setError(message);
       track({
         eventName: "processing_failed",

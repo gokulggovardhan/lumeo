@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { verifyProductionFreshness } from "../scripts/verify-production-freshness.mjs";
+import {
+  assertDocumentCacheIsReleaseSafe,
+  verifyProductionFreshness,
+} from "../scripts/verify-production-freshness.mjs";
 
 const sha = "82d1fd3c5df225b9753896de9c26a6b12dd2a74b";
 const currentHomepage = `<!doctype html>
@@ -91,7 +94,64 @@ test("production freshness rejects a Workspace redirect", async () => {
   );
 });
 
-test("production freshness rejects publicly cached documents and a stale build SHA", async () => {
+test("production freshness accepts the bounded public edge TTL incl. CF HIT", async () => {
+  const bounded = {
+    "cache-control": "public, max-age=0, s-maxage=60, stale-while-revalidate=300",
+    "cf-cache-status": "HIT",
+    "x-lumeo-edge-cache": "HIT",
+  };
+  const result = await verifyProductionFreshness({
+    expectedSha: sha,
+    fetchImpl: productionFetch({
+      "GET /": response(currentHomepage, { headers: bounded }),
+      "GET /pdf": response("<h1>PDF Workspace</h1><p>Upload one PDF</p>", { headers: bounded }),
+      "GET /pdf-tools": response("<h1>All PDF tools</h1>", { headers: bounded }),
+    }),
+  });
+  assert.equal(result.commit, sha);
+});
+
+test("bounded document cache contract rejects every unbounded variant", () => {
+  const headers = (cacheControl: string, cf?: string) =>
+    new Headers({
+      "cache-control": cacheControl,
+      ...(cf ? { "cf-cache-status": cf } : {}),
+    });
+  // Allowed: bounded public TTL, HIT inside the bound, no-store.
+  assertDocumentCacheIsReleaseSafe(
+    headers("public, max-age=0, s-maxage=60, stale-while-revalidate=300", "HIT"),
+    "/",
+  );
+  assertDocumentCacheIsReleaseSafe(headers("no-store, must-revalidate"), "/");
+  // Rejected: immutable, browser TTL, s-maxage/SWR beyond the bound,
+  // and any HIT outside the bound.
+  assert.throws(
+    () => assertDocumentCacheIsReleaseSafe(headers("public, max-age=0, s-maxage=60, immutable"), "/"),
+    /must not be immutable/,
+  );
+  assert.throws(
+    () => assertDocumentCacheIsReleaseSafe(headers("public, max-age=1, s-maxage=60"), "/"),
+    /positive public max-age/,
+  );
+  assert.throws(
+    () => assertDocumentCacheIsReleaseSafe(headers("public, max-age=0, s-maxage=61"), "/"),
+    /s-maxage must not exceed/,
+  );
+  assert.throws(
+    () => assertDocumentCacheIsReleaseSafe(headers("public, max-age=0, s-maxage=60, stale-while-revalidate=301"), "/"),
+    /stale-while-revalidate must not exceed/,
+  );
+  assert.throws(
+    () => assertDocumentCacheIsReleaseSafe(headers("no-store", "HIT"), "/"),
+    /outside the bounded public TTL/,
+  );
+  assert.throws(
+    () => assertDocumentCacheIsReleaseSafe(headers("public, max-age=3600", "HIT"), "/"),
+    /positive public max-age/,
+  );
+});
+
+test("production freshness rejects unbounded publicly cached documents and a stale build SHA", async () => {
   await assert.rejects(
     verifyProductionFreshness({
       expectedSha: sha,
@@ -101,7 +161,7 @@ test("production freshness rejects publicly cached documents and a stale build S
         }),
       }),
     }),
-    /positive public cache TTL/,
+    /positive public max-age/,
   );
 
   await assert.rejects(

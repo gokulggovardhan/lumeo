@@ -103,7 +103,7 @@ test("cross-tool history restores actual revisions and stays browser-memory only
   );
   const history = read("lib/pdf/workspace/revisionHistory.ts");
   const controls = read(
-    "components/pdf/workspace/WorkspaceHistoryControls.tsx",
+    "components/pdf/workspace/WorkspaceHeader.tsx",
   );
   const layout = read("app/pdf/layout.tsx");
 
@@ -117,7 +117,7 @@ test("cross-tool history restores actual revisions and stays browser-memory only
   assert.match(controls, />\s*Undo\s*</);
   assert.match(controls, />\s*Redo\s*</);
   assert.match(controls, /Recent changes/);
-  assert.match(layout, /WorkspaceHistoryControls/);
+  assert.match(layout, /WorkspaceHeader/);
 
   for (const source of [provider, history, controls]) {
     assert.doesNotMatch(source, /localStorage|sessionStorage|indexedDB|OPFS/i);
@@ -134,19 +134,26 @@ test("Finish uses the current materialized PDF and one primary download", () => 
   );
 
   assert.match(continuation, /area: "export", label: "Finish", route: "\/pdf\/finish"/);
-  assert.match(finish, /fileForCurrentRevision/);
-  assert.match(finish, /beginWorkspaceExport/);
-  assert.match(finish, /completeWorkspaceExport/);
+  // The download sequence lives in the shared hook used by both the
+  // header Download action and Finish; Finish keeps one primary button.
+  const downloadHook = read(
+    "components/pdf/workspace/useWorkspaceDownload.ts",
+  );
+  assert.match(finish, /useWorkspaceDownload/);
+  assert.match(downloadHook, /fileForCurrentRevision/);
+  assert.match(downloadHook, /beginWorkspaceExport/);
+  assert.match(downloadHook, /completeWorkspaceExport/);
+  assert.match(downloadHook, /workspace_download_started/);
   assert.match(finish, /Download PDF/);
   assert.match(finish, /Reduce size first/);
   assert.match(finish, /continueCurrent\("optimize"\)/);
   assert.match(provider, /continueCurrent/);
   assert.match(provider, /setWorkspaceArea\(current\.session, target\)/);
   const controls = read(
-    "components/pdf/workspace/WorkspaceHistoryControls.tsx",
+    "components/pdf/workspace/WorkspaceHeader.tsx",
   );
-  assert.match(controls, /router\.push\("\/pdf\/finish"\)/);
-  assert.match(controls, />\s*Finish\s*</);
+  assert.match(controls, /WORKSPACE_HEADER_NAV/);
+  assert.match(controls, /aria-label="Workspace tools"/);
   assert.match(page, /robots:/);
   assert.match(page, /index: false/);
   assert.equal((finish.match(/variant="primary"/g) ?? []).length, 1);
@@ -171,9 +178,9 @@ test("document health stays contextual, compact, and connected to proven tools",
   assert.match(provider, /reportDocumentHealth/);
   assert.match(provider, /documentHealthDocumentIdRef/);
   assert.match(provider, /setDocumentHealth\(\{\}\)/);
-  assert.match(health, /getDocumentHealthSuggestions/);
+  assert.match(health, /visibleDocumentHealthSuggestions/);
   assert.match(health, /globalHistory\.connected/);
-  assert.match(health, /\.slice\(0, 2\)/);
+  assert.match(health, /isWorkspacePanelRoute\(pathname\) \? "lg:hidden"/); // folds into panel only where it mounts; Finish keeps the strip
   assert.match(health, /Recognize text/);
   assert.match(health, /Fix rotation/);
   assert.match(health, /Reduce size/);
@@ -185,5 +192,97 @@ test("document health stays contextual, compact, and connected to proven tools",
   assert.doesNotMatch(
     health,
     /diagnostics dashboard|document analyzer|technical diagnostics/i,
+  );
+});
+
+test("Batch C2 guard: keyed draft reports, one choke point, every binding explicit", () => {
+  const provider = read(
+    "components/pdf/workspace/WorkspaceDocumentProvider.tsx",
+  );
+  const binding = read(
+    "components/pdf/workspace/WorkspaceDocumentBinding.tsx",
+  );
+  // Required draftState, no silent default; keyed report + own cleanup.
+  assert.match(binding, /draftState: WorkspaceDraftState;/);
+  assert.doesNotMatch(binding, /draftState =/);
+  assert.match(binding, /reportDraftState\(\{ area, documentId: document\.id, state: draftState \}\)/);
+  assert.match(binding, /clearDraftReport/);
+  // Provider: keyed reports, stale-document ignore, pending guard,
+  // acknowledgement once per document, reset on confirmed navigation.
+  assert.match(provider, /WorkspaceDraftReport/);
+  assert.match(provider, /report\.documentId !== current\.session\.state\.document\.id/);
+  assert.match(provider, /previous\[area\]\?\.documentId !== documentId/);
+  assert.match(provider, /pendingGuard/);
+  assert.match(provider, /requestWorkspaceAction/);
+  assert.match(provider, /assessWorkspaceGuard/);
+  assert.match(provider, /acknowledgedReasons:/);
+  assert.match(provider, /clearDraftReport\(\n\s+current\.session\.state\.activeArea/);
+  assert.match(provider, /WorkspaceConfirmDialog/);
+  assert.doesNotMatch(provider, /reportDraftUnsavedChanges/);
+
+  // Every workspace binding passes an explicit draftState: no binding
+  // may omit it (unknown must stay unreachable except genuine
+  // projection failure in Edit/Sign).
+  const bindingFiles: Record<string, number> = {
+    "components/pdf/EditPdfTool.tsx": 1,
+    "components/pdf/SignPdfTool.tsx": 1,
+    "components/pdf/OrganizePdfTool.tsx": 1,
+    "components/pdf/WatermarkTool.tsx": 1,
+    "components/pdf/PageNumbersTool.tsx": 1,
+    "components/pdf/HeaderFooterTool.tsx": 1,
+    "components/pdf/CompressPdfTool.tsx": 2,
+  };
+  for (const [path, expected] of Object.entries(bindingFiles)) {
+    const source = read(path);
+    assert.equal(
+      (source.match(/<WorkspaceDocumentBinding/g) ?? []).length,
+      expected,
+      path,
+    );
+    assert.equal(
+      (source.match(/draftState=/g) ?? []).length,
+      expected,
+      `${path} must pass draftState on every binding`,
+    );
+    assert.doesNotMatch(source, /hasUnsavedChanges=\{/, path);
+  }
+  // Incompatible Edit/Sign projection reports unknown, never clean.
+  for (const path of [
+    "components/pdf/EditPdfTool.tsx",
+    "components/pdf/SignPdfTool.tsx",
+  ]) {
+    assert.match(read(path), /: "unknown"\}/, path);
+  }
+  // Add/Compress report real dirty state, not a constant.
+  assert.match(read("components/pdf/WatermarkTool.tsx"), /exportedBytes/);
+  assert.match(
+    read("components/pdf/PageNumbersTool.tsx"),
+    /createDefaultPageNumbersConfig\(\)/,
+  );
+  assert.match(
+    read("components/pdf/HeaderFooterTool.tsx"),
+    /createDefaultHeaderFooterConfig\(\)/,
+  );
+  const compress = read("components/pdf/CompressPdfTool.tsx");
+  assert.match(compress, /compressDraftState/);
+  assert.match(compress, /requestWorkspaceAction\(\{ kind: "apply", area: "optimize" \}/);
+
+  // Guard choke points: header nav + history, mobile nav, Finish
+  // compress/clear, and the single download funnel.
+  const header = read("components/pdf/workspace/WorkspaceHeader.tsx");
+  assert.match(header, /kind: "navigate"/);
+  assert.match(header, /\{ kind: "history", direction \}/);
+  const finish = read("components/pdf/workspace/WorkspaceFinish.tsx");
+  assert.match(finish, /\{ kind: "clear-document" \}/);
+  assert.match(finish, /fromArea: "export", toArea: "optimize"/);
+  const download = read("components/pdf/workspace/useWorkspaceDownload.ts");
+  assert.match(download, /requestWorkspaceAction\(\{ kind: "download" \}/);
+  // Download honesty signals derive from committed operations.
+  assert.match(provider, /elementType === "whiteout"/);
+  assert.match(provider, /elementType === "signature" \|\| elementType === "initials"/);
+  // Standalone Crop carries the hidden-not-removed honesty copy.
+  assert.match(
+    read("components/pdf/CropPdfTool.tsx"),
+    /hidden, not removed/,
   );
 });

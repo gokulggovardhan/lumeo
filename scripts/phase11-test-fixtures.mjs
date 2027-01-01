@@ -20,7 +20,7 @@ export default function RecoveryFixture() {
   ${pdf ? 'const workspace = useWorkspaceDocument();' : ''}
   if (failed) throw new Error("PHASE11_PRIVATE_DOCUMENT_SENTINEL");
   return <main id="main-content"><h1>Recovery fixture ready</h1>
-    ${pdf ? `<button onClick={() => { workspace.startDocument({ fileName: "private-fixture.pdf", bytes: new Uint8Array([37,80,68,70]).buffer, pageCount: 1, initialArea: "edit" }); workspace.reportDraftUnsavedChanges(true); }}>Keep test document</button>
+    ${pdf ? `<button onClick={() => { const runtime = workspace.startDocument({ fileName: "private-fixture.pdf", bytes: new Uint8Array([37,80,68,70]).buffer, pageCount: 1, initialArea: "edit" }); workspace.reportDraftState({ area: "edit", documentId: runtime.session.state.document.id, state: "dirty" }); }}>Keep test document</button>
     <output aria-label="Retained document">{workspace.document?.revision.fileName ?? "none"}</output>
     <output aria-label="Document revision">{workspace.document?.revision.id ?? "none"}</output>` : ''}
     <form aria-label="Fixture maintenance" onSubmit={event => { event.preventDefault(); setSubmissions(value => value + 1); }}>

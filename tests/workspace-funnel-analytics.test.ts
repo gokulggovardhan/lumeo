@@ -54,7 +54,7 @@ test("Workspace analytics remains optional and never blocks the document lifecyc
     );
   }
   const provider = read("components/pdf/workspace/WorkspaceDocumentProvider.tsx");
-  const finish = read("components/pdf/workspace/WorkspaceFinish.tsx");
+  const finish = read("components/pdf/workspace/useWorkspaceDownload.ts");
   assert.match(provider, /analyticsAvailability !== "enabled"/);
   assert.match(provider, /funnelRef\.current/);
   assert.match(provider, /previous\.area !== area/);
@@ -83,4 +83,33 @@ test("Step 10 migration preserves the existing secret-guarded writer and private
   assert.doesNotMatch(migration, /grant\s+(insert|select|update|delete)\s+on\s+public\.analytics_events\s+to\s+anon/i);
   assert.doesNotMatch(migration, /drop\s+table/i);
   assert.doesNotMatch(migration, /drop\s+function/i);
+});
+
+test("Batch D1: download funnel events fire only after validation, never on failure or stale abort", () => {
+  const hook = read("components/pdf/workspace/useWorkspaceDownload.ts");
+  const validateAt = hook.indexOf("await validateFinishPdf(");
+  const staleAt = hook.indexOf("if (isStale())", validateAt);
+  const failureAt = hook.indexOf("if (!validation.ok)");
+  const startedAt = hook.indexOf('"workspace_download_started"');
+  const clickAt = hook.indexOf("link.click()");
+  const completedAt = hook.indexOf('"workspace_completed"');
+  assert.ok(validateAt >= 0 && staleAt > validateAt && failureAt > staleAt);
+  // started -> click -> completed, all strictly after validation and
+  // after both the stale-abort and validation-failure returns.
+  assert.ok(startedAt > failureAt, "started must wait for validation");
+  assert.ok(clickAt > startedAt && completedAt > clickAt);
+  // Exactly the two existing events; no new failure event in D1.
+  const eventsInHook = hook.match(/eventName: "workspace_[a-z_]+"/g) ?? [];
+  assert.deepEqual(eventsInHook, [
+    'eventName: "workspace_download_started"',
+    'eventName: "workspace_completed"',
+  ]);
+  // The failure and stale branches return before any analytics call.
+  const failureBranch = hook.slice(
+    failureAt,
+    hook.indexOf("const url = URL.createObjectURL(file)"),
+  );
+  assert.doesNotMatch(failureBranch, /trackAnalytics/);
+  const staleBranch = hook.slice(staleAt, failureAt);
+  assert.doesNotMatch(staleBranch, /trackAnalytics|link\.click/);
 });
