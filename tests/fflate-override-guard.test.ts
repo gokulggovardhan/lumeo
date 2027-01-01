@@ -30,12 +30,33 @@ test("ws override and js-yaml stay at patched versions", () => {
   const pkg = readJson("package.json");
   assert.equal(pkg.overrides?.ws, "8.23.4");
   const lock = readJson("package-lock.json");
-  for (const path of [
-    "node_modules/ws",
-    "node_modules/@cloudflare/vite-plugin/node_modules/ws",
-    "node_modules/wrangler/node_modules/ws",
-  ]) {
-    assert.equal(lock.packages[path].version, "8.23.4", path);
+  // Every installed ws copy must be the patched version, wherever npm
+  // dedupes it (the @cloudflare/vite-plugin 1.72 tree dedupes ws to the
+  // single root copy; fixed nested paths would false-fail on dedupe).
+  const wsCopies = Object.entries(lock.packages).filter(([path]) =>
+    path.endsWith("node_modules/ws"),
+  );
+  assert.ok(wsCopies.length >= 1, "at least one ws copy installed");
+  for (const [path, meta] of wsCopies) {
+    assert.equal(meta.version, "8.23.4", path);
   }
   assert.equal(lock.packages["node_modules/js-yaml"].version, "4.3.3");
+});
+
+// Dependabot alerts #89/#94/#96/#98/#100 (development, high/medium):
+// undici < 7.30.1 exact-pinned by the old miniflare beta under
+// @cloudflare/vite-plugin 1.65. Vite-plugin 1.72.4 moves miniflare to a
+// release pinning undici 8.13.1 (the version root wrangler/jsdom
+// already used), removing the vulnerable 7.x copy entirely.
+test("no vulnerable undici copy remains after vite-plugin update", () => {
+  const pkg = readJson("package.json");
+  assert.equal(pkg.devDependencies["@cloudflare/vite-plugin"], "^1.72.4");
+  const lock = readJson("package-lock.json");
+  const undiciCopies = Object.entries(lock.packages).filter(([path]) =>
+    path.endsWith("node_modules/undici"),
+  );
+  assert.ok(undiciCopies.length >= 1, "at least one undici copy installed");
+  for (const [path, meta] of undiciCopies) {
+    assert.equal(meta.version, "8.13.1", path);
+  }
 });
