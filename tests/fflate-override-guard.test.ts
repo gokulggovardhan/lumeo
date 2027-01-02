@@ -64,23 +64,24 @@ test("no vulnerable undici copy remains after vite-plugin update", () => {
 // Dependabot alerts #104/#119 (development, medium): minimatch
 // 10.2.5 nested under @typescript-eslint/typescript-estree is in the
 // vulnerable ranges (>=7.0.0 <11.0.1 and >=7.4.0 <=11.0.7); patched
-// 11.0.8. The override is scoped to typescript-estree only so the
+// 11.0.8; follow-up alerts 136-139 against 11.0.8 patched up to
+// 11.0.25, so the pin moves to latest 11.0.33. The override is scoped to typescript-estree only so the
 // eslint minimatch 3.1.5 copies are untouched. typescript-estree uses
 // the named minimatch() export, retained in v11 (upstream moved to
 // ^11.0.1 in typescript-eslint 8.79).
-test("typescript-estree minimatch override stays at patched 11.0.8", () => {
+test("typescript-estree minimatch override stays at patched 11.0.33", () => {
   const pkg = readJson("package.json");
   assert.equal(
     pkg.overrides?.["@typescript-eslint/typescript-estree"]?.minimatch,
-    "11.0.8",
+    "11.0.33",
   );
   const lock = readJson("package-lock.json");
   const nested =
     lock.packages[
       "node_modules/@typescript-eslint/typescript-estree/node_modules/minimatch"
     ];
-  assert.equal(nested.version, "11.0.8");
-  assert.match(nested.resolved, /minimatch-11\.0\.8\.tgz$/);
+  assert.equal(nested.version, "11.0.33");
+  assert.match(nested.resolved, /minimatch-11\.0\.33\.tgz$/);
   assert.ok(nested.integrity?.startsWith("sha512-"));
   assert.equal(lock.packages["node_modules/minimatch"].version, "3.1.5");
 });
