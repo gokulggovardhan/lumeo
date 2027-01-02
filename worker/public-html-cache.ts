@@ -172,7 +172,24 @@ export function publicCacheKind(request: Request): PublicCacheKind | null {
 
   const accept = (request.headers.get("accept") ?? "").toLowerCase();
   if (isAllowlistedHtmlPath(url.pathname)) {
-    return accept.includes("text/html") ? "html" : null;
+    // Browsers send text/html, but monitors, curl and Node fetch send
+    // */* or no Accept at all. Those requests must still enter the
+    // bounded edge cache: bypassing it leaked vinext's ISR header
+    // (s-maxage=31536000, valueless stale-while-revalidate) to
+    // production and failed the freshness health check
+    // (2027-01-01). Explicit non-HTML Accept still bypasses.
+    const ranges = accept
+      .split(",")
+      .map((part) => part.split(";")[0].trim());
+    return ranges.some(
+      (range) =>
+        range === "" ||
+        range === "*/*" ||
+        range === "text/*" ||
+        range === "text/html",
+    )
+      ? "html"
+      : null;
   }
   if (JSON_PATH_SET.has(url.pathname)) {
     return accept.includes("application/json") || accept.includes("*/*")
@@ -180,6 +197,55 @@ export function publicCacheKind(request: Request): PublicCacheKind | null {
       : null;
   }
   return null;
+}
+
+/**
+ * Bound the Cache-Control of every allowlisted public HTML response
+ * that bypassed the edge cache (HEAD, cookie, RSC/prefetch,
+ * non-tracking query, cache-disabled render). Without this, vinext's
+ * ISR default (s-maxage=31536000, valueless stale-while-revalidate)
+ * reaches shared caches and non-browser clients unchanged.
+ * Personalised variants are no-store; plain variants get the same
+ * bounded public header as edge-cache serves. Admin/API/non-HTML
+ * responses are returned untouched.
+ */
+export function withBoundedPublicHtmlCacheControl(
+  request: Request,
+  response: Response,
+): Response {
+  if (request.method !== "GET" && request.method !== "HEAD") return response;
+  let url: URL;
+  try {
+    url = new URL(request.url);
+  } catch {
+    return response;
+  }
+  if (!PUBLIC_HOSTS.has(url.hostname.toLowerCase())) return response;
+  if (!isAllowlistedHtmlPath(url.pathname)) return response;
+  if (response.status !== 200) return response;
+  const contentType = (
+    response.headers.get("content-type") ?? ""
+  ).toLowerCase();
+  if (!contentType.includes("text/html")) return response;
+  const personalised =
+    request.headers.get("cookie") !== null ||
+    hasRscOrPrefetchHeaders(request) ||
+    response.headers.get("set-cookie") !== null ||
+    (response.headers.get("x-robots-tag") ?? "")
+      .toLowerCase()
+      .includes("noindex") ||
+    [...url.searchParams.keys()].some((name) => !isTrackingParam(name));
+  const headers = new Headers(response.headers);
+  headers.set(
+    "Cache-Control",
+    personalised ? "no-store" : PUBLIC_HTML_CACHE_CONTROL,
+  );
+  headers.delete("content-length");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
 }
 
 /**
