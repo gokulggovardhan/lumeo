@@ -8,6 +8,7 @@ import {
   handlePublicEdgeCache,
   isAdminMutationRequest,
   purgePublicEdgeCache,
+  withBoundedPublicHtmlCacheControl,
 } from "./public-html-cache";
 
 type FetchArgs = Parameters<typeof handler.fetch>;
@@ -78,10 +79,18 @@ const worker = {
       waitUntil,
     });
     if (cachedResponse) {
-      return withProductionSecurityHeaders(request, cachedResponse);
+      return withProductionSecurityHeaders(
+        request,
+        withBoundedPublicHtmlCacheControl(request, cachedResponse),
+      );
     }
 
-    const response = await render();
+    // Bypassed renders (HEAD/cookie/RSC/query) still get a bounded
+    // Cache-Control so vinext's one-year ISR header never leaks.
+    const response = withBoundedPublicHtmlCacheControl(
+      request,
+      await render(),
+    );
 
     // After a successful admin mutation, best-effort purge the
     // public allowlist keys in this colo; other colos are bounded
