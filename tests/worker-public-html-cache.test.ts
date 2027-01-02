@@ -8,6 +8,7 @@ import {
   publicCacheKeyUrl,
   publicCacheKind,
   purgePublicEdgeCache,
+  withBoundedPublicHtmlCacheControl,
   PUBLIC_HTML_PATHS,
   PUBLIC_JSON_PATHS,
   type EdgeCacheLike,
@@ -487,4 +488,87 @@ test("production health warms the edge cache only post-deploy on main push", () 
   const script = readFileSync("scripts/warm-public-cache.mjs", "utf8");
   assert.match(script, /Math\.min\(\s*2,/);
   assert.match(script, /if \(failures > 0\) process\.exitCode = 1;/);
+});
+
+test("wildcard and absent Accept enter the HTML edge cache (health-check regression)", async () => {
+  // Node fetch / curl / monitors send Accept: */* or none. Bypassing
+  // the edge cache leaked vinext's malformed ISR header
+  // (s-maxage=31536000, valueless stale-while-revalidate) and failed
+  // Production Health freshness on 2027-01-01.
+  for (const headers of [{ accept: "*/*" }, {}] as Record<string, string>[]) {
+    const request = new Request("https://lumeo.in/", { headers });
+    assert.equal(publicCacheKind(request), "html");
+  }
+  const h = harness(async () =>
+    new Response("<html>home</html>", {
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "s-maxage=31536000, stale-while-revalidate",
+      },
+    }),
+  );
+  const miss = await handlePublicEdgeCache(
+    new Request("https://lumeo.in/", { headers: { accept: "*/*" } }),
+    h.render,
+    h.options,
+  );
+  assert.ok(miss);
+  assert.equal(
+    miss.headers.get("cache-control"),
+    "public, max-age=0, s-maxage=60, stale-while-revalidate=300",
+  );
+  assert.equal(miss.headers.get("x-lumeo-edge-cache"), "MISS");
+  const hit = await handlePublicEdgeCache(
+    new Request("https://lumeo.in/", { headers: { accept: "*/*" } }),
+    h.render,
+    h.options,
+  );
+  assert.ok(hit);
+  assert.equal(hit.headers.get("x-lumeo-edge-cache"), "HIT");
+  assert.equal(
+    hit.headers.get("cache-control"),
+    "public, max-age=0, s-maxage=60, stale-while-revalidate=300",
+  );
+});
+
+test("bounded Cache-Control guard covers bypasses, leaves admin/API untouched", () => {
+  const vinext = () =>
+    new Response("<html>x</html>", {
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "s-maxage=31536000, stale-while-revalidate",
+      },
+    });
+  const bounded =
+    "public, max-age=0, s-maxage=60, stale-while-revalidate=300";
+  // HEAD bypass.
+  assert.equal(
+    withBoundedPublicHtmlCacheControl(
+      new Request("https://lumeo.in/", { method: "HEAD" }),
+      vinext(),
+    ).headers.get("cache-control"),
+    bounded,
+  );
+  // Cookie (personalised) bypass is no-store.
+  assert.equal(
+    withBoundedPublicHtmlCacheControl(
+      new Request("https://lumeo.in/", { headers: { cookie: "a=b" } }),
+      vinext(),
+    ).headers.get("cache-control"),
+    "no-store",
+  );
+  // Admin and API paths unchanged.
+  for (const url of [
+    "https://lumeo.in/admin/login",
+    "https://lumeo.in/api/build-info",
+    "https://admin.lumeo.in/admin/login",
+  ]) {
+    assert.equal(
+      withBoundedPublicHtmlCacheControl(new Request(url), vinext()).headers.get(
+        "cache-control",
+      ),
+      "s-maxage=31536000, stale-while-revalidate",
+      url,
+    );
+  }
 });

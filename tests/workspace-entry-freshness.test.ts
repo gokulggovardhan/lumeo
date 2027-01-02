@@ -13,7 +13,10 @@ test("public documents use only the bounded owner-approved edge cache",()=>{
   assert.match(worker,/handlePublicEdgeCache\(request, render/);
   assert.match(worker,/isAdminMutationRequest\(originalRequest, response\)/);
   assert.match(worker,/handler\.fetch\(\.\.\.args\)/);
-  assert.match(worker,/withProductionSecurityHeaders\(request, cachedResponse\)/);
+  // Security headers still wrap the cached response, now through the
+  // bounded Cache-Control guard (2027-01-02 bypass-leak fix).
+  assert.match(worker,/withProductionSecurityHeaders\(\s*request,\s*withBoundedPublicHtmlCacheControl\(request, cachedResponse\),?\s*\)/);
+  assert.match(worker,/withBoundedPublicHtmlCacheControl\(\s*request,\s*await render\(\),?\s*\)/);
   const cache=read("worker/public-html-cache.ts");
   assert.match(cache,/PUBLIC_CACHE_FRESH_SECONDS = 60/);
   assert.match(cache,/PUBLIC_CACHE_STALE_SECONDS = 300/);
