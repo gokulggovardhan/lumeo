@@ -572,3 +572,23 @@ test("bounded Cache-Control guard covers bypasses, leaves admin/API untouched", 
     );
   }
 });
+
+test("Authorization-bearing requests never use the shared public cache", () => {
+  const auth = { authorization: "Bearer probe" };
+  assert.equal(
+    publicCacheKind(new Request("https://lumeo.in/", { headers: auth })),
+    null,
+  );
+  assert.equal(
+    withBoundedPublicHtmlCacheControl(
+      new Request("https://lumeo.in/", { headers: auth }),
+      new Response("<html>x</html>", {
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          "cache-control": "s-maxage=31536000, stale-while-revalidate",
+        },
+      }),
+    ).headers.get("cache-control"),
+    "no-store",
+  );
+});
