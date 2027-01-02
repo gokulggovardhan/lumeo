@@ -165,6 +165,9 @@ export function publicCacheKind(request: Request): PublicCacheKind | null {
   }
   if (!PUBLIC_HOSTS.has(url.hostname.toLowerCase())) return null;
   if (request.headers.get("cookie") !== null) return null;
+  // Auth-bearing requests never enter or serve from the shared
+  // public cache, even on allowlisted paths (hardening 2027-01-02).
+  if (request.headers.get("authorization") !== null) return null;
   if (hasRscOrPrefetchHeaders(request)) return null;
   for (const name of url.searchParams.keys()) {
     if (!isTrackingParam(name)) return null;
@@ -229,6 +232,7 @@ export function withBoundedPublicHtmlCacheControl(
   if (!contentType.includes("text/html")) return response;
   const personalised =
     request.headers.get("cookie") !== null ||
+    request.headers.get("authorization") !== null ||
     hasRscOrPrefetchHeaders(request) ||
     response.headers.get("set-cookie") !== null ||
     (response.headers.get("x-robots-tag") ?? "")
